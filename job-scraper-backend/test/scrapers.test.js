@@ -241,7 +241,7 @@ test('all still checks deadlines on GreatRwandaJobs and Opportunity', (t) => {
   const jobs = [
     { title: 'Security Guard', category: 'Engineering jobs in Rwanda', deadline_date: '05-07-2026' },
     { title: 'Software Developer', category: 'Computer/ IT jobs in Rwanda', deadline_date: '02-07-2026' },
-    { title: 'Office Manager', category: 'Administration', deadline_date: '25/09/202' },
+    { title: 'Head Chef', category: 'Hospitality', deadline_date: '25/09/202' },
   ];
   const greatRwandaJobs = new GreatRwandaJobsScraper();
 

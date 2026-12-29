@@ -3,37 +3,29 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
 :root {
-  --bg: #f3f5f9;
+  --bg: #f9fafc;
   --surface: #ffffff;
-  --surface-soft: #f7f9fc;
-  --border: #dfe4ec;
-  --border-strong: #c3ccd9;
+  --surface-soft: #f4f6fa;
+  --header: #ebf0f7;
+  --border: #e4e9f1;
+  --border-strong: #cbd4e1;
 
-  --text: #1a1a2e;
-  --text-secondary: #475569;
-  --text-muted: #5b6b82;
+  --text: #344056;
+  --text-secondary: #55637a;
+  --text-muted: #627088;
 
-  --accent: #2563eb;
-  --accent-dark: #1d4ed8;
-  --accent-soft: #eaf1fe;
-  --green: #15803d;
-  --green-soft: #e7f6ec;
-  --amber: #b45309;
-  --amber-soft: #fef3e2;
-  --red: #c53030;
-  --red-soft: #fdf0f0;
+  --accent: #4468b0;
+  --accent-dark: #3a5893;
+  --accent-soft: #eef3fb;
+  --red: #ad4a4a;
 
   --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-pill: 100px;
+  --radius-md: 14px;
 
   --text-small: 0.875rem;
   --text-medium: 0.9375rem;
 
-  --shadow-sm: 0 1px 2px rgba(26, 26, 46, 0.05);
-  --shadow-md: 0 1px 2px rgba(26, 26, 46, 0.04), 0 8px 24px rgba(26, 26, 46, 0.06);
-  --focus-ring: 0 0 0 3px rgba(37, 99, 235, 0.18);
+  --shadow: 0 1px 2px rgba(26, 31, 54, 0.05);
   --transition: 0.18s ease;
 
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
@@ -44,6 +36,17 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
+
+/* Each category has its own quiet shade of blue or grey */
+.tone-blue { --tone: #4468b0; }
+.tone-ink { --tone: #465268; }
+.tone-steel { --tone: #6489b3; }
+.tone-navy { --tone: #48628c; }
+.tone-dusk { --tone: #5a6fa3; }
+.tone-sky { --tone: #5b8cc0; }
+.tone-harbour { --tone: #4f7696; }
+.tone-stone { --tone: #5f6b80; }
+.tone-slate { --tone: #728097; }
 
 *, *::before, *::after {
   box-sizing: border-box;
@@ -69,20 +72,8 @@ button {
   cursor: pointer;
 }
 
-a {
-  color: var(--accent);
-}
-
-#root {
-  max-width: 980px;
-  margin: 0 auto;
-  padding: 0 1.5rem 4rem;
-}
-
-@media (max-width: 640px) {
-  #root {
-    padding: 0 1rem 2.5rem;
-  }
+ul {
+  list-style: none;
 }
 
 :where(a, button, input):focus-visible {
@@ -93,6 +84,13 @@ a {
 ::selection {
   background: var(--accent);
   color: #fff;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 1.5rem;
 }
 
 .icon {
@@ -110,15 +108,16 @@ a {
   position: absolute;
   width: 1px;
   height: 1px;
-  padding: 0;
   margin: -1px;
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
 }
 
-@keyframes fade-up {
-  from { opacity: 0; transform: translateY(10px); }
+@media (max-width: 700px) {
+  .wrap {
+    padding: 0 1rem;
+  }
 }
 
 @keyframes fade-in {
@@ -127,10 +126,6 @@ a {
 
 @keyframes pulse {
   50% { opacity: 0.5; }
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {

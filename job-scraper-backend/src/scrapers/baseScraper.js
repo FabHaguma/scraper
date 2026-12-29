@@ -1,12 +1,11 @@
 // src/scrapers/baseScraper.js
 
-import { DEFAULT_EXCLUSIONS, DEFAULT_KEYWORDS } from './keywords.js';
+import { DEFAULT_KEYWORDS, TECH_EXCLUSIONS, TECH_KEYWORDS } from './keywords.js';
 
 const defaultKeywords = new Set(DEFAULT_KEYWORDS);
+const techKeywords = new Set(TECH_KEYWORDS);
 
 export function buildKeywordPattern(terms, flags = 'i') {
-  if (!terms.length) return null;
-
   const escaped = terms.map((term) => {
     const literal = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     return term.length >= 3 && /[a-z]$/i.test(term) ? `${literal}s?` : literal;
@@ -14,7 +13,29 @@ export function buildKeywordPattern(terms, flags = 'i') {
   return new RegExp(`(?<!\\w)(?:${escaped.join('|')})(?!\\w)`, flags);
 }
 
-const exclusions = buildKeywordPattern(DEFAULT_EXCLUSIONS, 'gi');
+const exclusions = buildKeywordPattern(TECH_EXCLUSIONS, 'gi');
+
+// Some sites end titles with "job at Company". The company says nothing about the role.
+const employerSuffix = /\s(?:job|tender) at\s.*$/i;
+
+/**
+ * Return a function that lists which of the keywords a title contains.
+ * Default keywords ignore the employer, and tech ones the phrases in
+ * TECH_EXCLUSIONS. A visitor's own keywords search the whole title.
+ */
+export function createKeywordMatcher(keywords) {
+  const terms = keywords.map((keyword) => {
+    const name = keyword.toLowerCase();
+    const scope = techKeywords.has(name) ? 'techRole' : defaultKeywords.has(name) ? 'role' : 'title';
+    return { keyword, scope, pattern: buildKeywordPattern([keyword]) };
+  });
+
+  return (title) => {
+    const role = title.replace(employerSuffix, '');
+    const text = { title, role, techRole: role.replace(exclusions, ' ') };
+    return terms.filter(({ pattern, scope }) => pattern.test(text[scope])).map(({ keyword }) => keyword);
+  };
+}
 
 /**
  * Abstract base class for a web scraper.
@@ -49,12 +70,7 @@ export class BaseScraper {
       return allJobs.filter((job) => pattern.test(job.title));
     }
 
-    const keywords = customKeywords?.length ? customKeywords : DEFAULT_KEYWORDS;
-    const defaults = buildKeywordPattern(keywords.filter((term) => defaultKeywords.has(term.toLowerCase())));
-    const userAdded = buildKeywordPattern(keywords.filter((term) => !defaultKeywords.has(term.toLowerCase())));
-
-    return allJobs.filter(({ title }) =>
-      userAdded?.test(title) || defaults?.test(title.replace(exclusions, ' '))
-    );
+    const matchTitle = createKeywordMatcher(customKeywords?.length ? customKeywords : DEFAULT_KEYWORDS);
+    return allJobs.filter(({ title }) => matchTitle(title).length > 0);
   }
 }

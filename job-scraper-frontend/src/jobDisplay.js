@@ -1,4 +1,4 @@
-// Turns raw job fields into the text shown on the page.
+// src/jobDisplay.js — turns raw job fields into the text shown on the page.
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const URGENT_DAYS = 3;
@@ -62,8 +62,8 @@ const daysSincePublished = (value) => {
 export const describePublished = (value) => {
   const days = daysSincePublished(value);
   if (days === null) return displayValue(value) && `Posted ${value}`;
-  if (days === 0) return 'Posted today';
-  if (days === 1) return 'Posted yesterday';
+  // The group heading already says Today or Yesterday
+  if (days <= 1) return null;
   return `Posted ${days} days ago`;
 };
 

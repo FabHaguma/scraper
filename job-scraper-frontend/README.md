@@ -6,9 +6,10 @@ This project was refactored to use a modern, component-based architecture with c
 
 ## Features
 
--   **Site selection.** Search all enabled sites together or select one from the backend's site list.
--   **Keyword Filtering:** Allows users to filter job results with a custom keyword.
--   **Job results.** Shows job counts, flags newly found jobs, and indicates when a site is showing its last saved results after a failed refresh.
+-   **Instant filters.** The page loads every open job once, then filters in the browser. Job board tabs, categories and search need no button and send no request.
+-   **Categories.** Software, data, IT, cybersecurity, finance, sales and marketing, health, and admin and HR. Tick the ones to include, open one to see its keywords, and add your own keywords or categories. With none ticked, every job is shown.
+-   **Search.** Looks through titles, companies and places in every job. Categories pause while a search is typed.
+-   **Job results.** Groups jobs by posting date, has views for new jobs and jobs closing within 3 days, and indicates when a site is showing its last saved results after a failed refresh.
 -   **User-Friendly Interface:** Includes clear loading and error states to keep the user informed.
 -   **Responsive Design:** The UI is designed to work well on various screen sizes.
 -   **Clean Architecture:** Follows best practices with a clear separation of concerns (UI, state management, API calls).
@@ -68,22 +69,25 @@ The `src` directory is organized to separate concerns, making the project easier
 ```
 src/
 ├── services/
-│   └── api.js          # Handles all communication with the backend API.
+│   └── api.js              # Requests to the backend API.
 ├── hooks/
-│   └── useJobScraper.js  # A custom hook managing all state and business logic.
+│   ├── useJobs.js          # Loads every open job once, and reloads when needed.
+│   └── useCategories.js    # Default categories plus the visitor's own, saved in the browser.
 ├── components/
-│   ├── Header.jsx        # The main header of the application.
-│   ├── SearchForm.jsx    # The form for site selection and keyword input.
-│   ├── JobResults.jsx    # Container for displaying results, loading, or errors.
-│   ├── JobStats.jsx      # Displays statistics about the scraped jobs.
-│   ├── JobList.jsx       # Renders the list of job cards.
-│   ├── JobCard.jsx       # Displays a single job posting.
-│   ├── SkeletonLoader.jsx # Placeholder shown during the first search.
-│   └── Icon.jsx          # The small line icons used across the page.
-├── labels.js             # Friendly names for sources and categories.
-├── jobDisplay.js         # Tidies titles, locations and dates for display.
-├── App.jsx               # The main application component that assembles all other components.
-├── App.css               # Global styles for the application.
-├── main.jsx              # The entry point of the React application.
-└── index.css             # Root CSS file.
+│   ├── Header.jsx          # Title, search box and job board tabs.
+│   ├── CategorySidebar.jsx # Categories beside the jobs, or above them on phones.
+│   ├── CategoryItem.jsx    # One category with its collapsed keywords.
+│   ├── JobResults.jsx      # Messages, counts and the job list.
+│   ├── JobViews.jsx        # Matches, New and Closing soon.
+│   ├── JobList.jsx         # Jobs grouped by posting date.
+│   ├── JobCard.jsx         # One job.
+│   ├── SkeletonLoader.jsx  # Placeholder during the first load.
+│   └── Icon.jsx            # The line icons.
+├── jobFilters.js           # Decides which jobs are shown.
+├── jobDisplay.js           # Tidies titles, places and dates.
+├── labels.js               # Names, icons and colours for sources and categories.
+├── App.jsx                 # Connects the parts.
+├── App.css                 # Component styles.
+├── index.css               # Theme colours and base styles.
+└── main.jsx                # Entry point.
 ```

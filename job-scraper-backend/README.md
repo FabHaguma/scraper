@@ -34,6 +34,7 @@ to return every job that passes the site's deadline check.
       "link": "https://example.com/jobs/software-engineer",
       "location": "Kigali, Rwanda",
       "category": null,
+      "matched_keywords": ["software", "engineer"],
       "published_date": "Today",
       "deadline_date": "Sunday, January 10 2027",
       "first_seen_at": "2026-12-29T16:03:49.139Z",
@@ -58,6 +59,7 @@ to return every job that passes the site's deadline check.
 ```
 
 - Jobs are sorted newest published first, with `first_seen_at` breaking ties and unreadable publication dates last. `new_jobs` counts matches first seen in the last 24 hours and after the site's first complete scrape.
+- `matched_keywords` lists every default keyword, and every term passed in `keywords`, found in the title. Default keywords ignore an employer named at the end of the title (`job at Company`). With `keyword=all`, a client can load every job once and filter by keyword itself.
 - `sites` includes every requested site. A site without data has `total_jobs: 0` and `last_updated: null`. If a site's latest attempt failed and it has saved data, it is stale. The top-level `stale` applies if any requested site is stale, and `last_updated` is the oldest update among requested sites with data.
 - `cache_remaining_minutes` is the time to the soonest scheduled refresh among requested sites. `cached` is false only when the request waited for a scrape.
 - A single site without saved data waits for its first results. `site=all` returns immediately if any site has data, or waits for the initial scrapes to settle and returns whatever succeeded. The wait is capped at 50 seconds. If no results are available, the response is `502` with `{ "error": "..." }`. Scrapes can finish and save results after the wait.

@@ -1,8 +1,9 @@
 import cors from 'cors';
 import express from 'express';
 import { nextRefreshAt, REFRESH_ERROR_MESSAGE } from './refresh.js';
+import { createKeywordMatcher } from './scrapers/baseScraper.js';
 import { formatDeadlineDate, formatPublishedDate, parseDateString } from './scrapers/dateUtils.js';
-import { DEFAULT_CATEGORIES } from './scrapers/keywords.js';
+import { DEFAULT_CATEGORIES, DEFAULT_KEYWORDS } from './scrapers/keywords.js';
 
 const MINUTE_MS = 60 * 1000;
 const NEW_JOB_MS = 24 * 60 * MINUTE_MS;
@@ -26,7 +27,7 @@ function minutesRemaining(state, intervalMs, now) {
   return Math.max(0, Math.round((nextRefreshAt(state, intervalMs) - now) / MINUTE_MS));
 }
 
-function formatJob(job, baseline, now) {
+function formatJob(job, matchTitle, baseline, now) {
   return {
     site: job.site,
     title: job.title,
@@ -34,6 +35,7 @@ function formatJob(job, baseline, now) {
     link: job.link,
     location: job.location,
     category: job.category,
+    matched_keywords: matchTitle(job.title),
     published_date: formatPublishedDate(job.published_date),
     deadline_date: formatDeadlineDate(job.deadline_date),
     first_seen_at: new Date(job.first_seen_at).toISOString(),
@@ -139,7 +141,8 @@ export function createApp({ scrapers, store, refresh, now = Date.now, scrapeWait
     });
 
     matches.sort((a, b) => b.publishedAt - a.publishedAt || b.job.first_seen_at - a.job.first_seen_at);
-    const jobs = matches.map(({ job, baseline }) => formatJob(job, baseline, timestamp));
+    const matchTitle = createKeywordMatcher([...new Set([...DEFAULT_KEYWORDS, ...(customKeywords ?? [])])]);
+    const jobs = matches.map(({ job, baseline }) => formatJob(job, matchTitle, baseline, timestamp));
 
     res.json({
       total_jobs: sites.reduce((total, site) => total + site.total_jobs, 0),

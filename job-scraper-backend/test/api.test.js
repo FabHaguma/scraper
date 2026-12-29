@@ -77,8 +77,8 @@ test('single-site and all-site endpoints expose the complete response contract',
   api.setTime(START + 75 * MINUTE);
   const alphaDate = new Date(START).toISOString();
   const betaDate = new Date(START + 60 * MINUTE).toISOString();
-  const alphaJob = { ...first, site: 'alpha', deadline_date: 'Sunday, January 10 2027', first_seen_at: alphaDate, is_new: false };
-  const betaJob = { ...third, site: 'beta', deadline_date: 'Sunday, January 10 2027', first_seen_at: betaDate, is_new: false };
+  const alphaJob = { ...first, site: 'alpha', matched_keywords: ['engineering'], deadline_date: 'Sunday, January 10 2027', first_seen_at: alphaDate, is_new: false };
+  const betaJob = { ...third, site: 'beta', matched_keywords: ['engineering', 'analyst'], deadline_date: 'Sunday, January 10 2027', first_seen_at: betaDate, is_new: false };
   const alpha = { site: 'alpha', total_jobs: 2, matches: 1, stale: false, last_updated: alphaDate, error: null };
   const beta = { site: 'beta', total_jobs: 1, matches: 1, stale: false, last_updated: betaDate, error: null };
 
@@ -103,6 +103,22 @@ test('single-site and all-site endpoints expose the complete response contract',
   assert.deepEqual((await api.get('/api/cache')).body, {
     alpha: { jobs: 2, ageMinutes: 75, remainingMinutes: 105 },
     beta: { jobs: 1, ageMinutes: 15, remainingMinutes: 165 },
+  });
+});
+
+test('jobs list the default and requested keywords found in their titles', async (t) => {
+  const api = await serve(t);
+  api.save('alpha', [job('Software Engineer'), job('Senior Driver'), job('Security Guard')]);
+  const matched = async (query) => {
+    const { body } = await api.get(`/api/scrape?site=alpha&keyword=all${query}`);
+    return Object.fromEntries(body.jobs.map((item) => [item.title, item.matched_keywords]));
+  };
+
+  assert.deepEqual(await matched(''), {
+    'Software Engineer': ['software', 'engineer'], 'Senior Driver': [], 'Security Guard': [],
+  });
+  assert.deepEqual(await matched('&keywords=driver,software,guard'), {
+    'Software Engineer': ['software', 'engineer'], 'Senior Driver': ['driver'], 'Security Guard': ['guard'],
   });
 });
 

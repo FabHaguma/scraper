@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
-import { BaseScraper } from '../src/scrapers/baseScraper.js';
+import { BaseScraper, createKeywordMatcher } from '../src/scrapers/baseScraper.js';
+import { DEFAULT_KEYWORDS } from '../src/scrapers/keywords.js';
 
 const scraper = new BaseScraper();
 const jobs = (...titles) => titles.map((title, index) => ({ title, site: 'example', id: index }));
 
 test('default and selected keywords match whole words and simple plurals', () => {
-  const listings = jobs('IT Officer', 'Its Office Manager', 'Software Programmer',
+  const listings = jobs('IT Officer', 'Its Head Chef', 'Software Programmer',
     'Senior Systems Analyst', 'Web Developers', 'Ecosystem Coordinator');
 
   assert.deepEqual(scraper.filterJobs(listings), [listings[0], ...listings.slice(2, 5)]);
@@ -17,7 +18,7 @@ test('default and selected keywords match whole words and simple plurals', () =>
 });
 
 test('keyword lists remove exclusion phrases without hiding other title matches', () => {
-  const listings = jobs('SECURITY GUARDS', 'Senior Civil Engineers', 'Financial Analyst',
+  const listings = jobs('SECURITY GUARDS', 'Senior Civil Engineers', 'Mine Planning Engineer',
     'Security Guard and IT Officer', 'Security Guard and Software Developer', 'Security Analyst');
 
   assert.deepEqual(scraper.filterJobs(listings), listings.slice(3));
@@ -30,6 +31,30 @@ test('keyword lists remove exclusion phrases without hiding other title matches'
     scraper.filterJobs(listings, 'security'),
     [listings[0], ...listings.slice(3)]
   );
+});
+
+test('the matcher lists each keyword found and applies exclusions to defaults only', () => {
+  const matchTitle = createKeywordMatcher(['software', 'security', 'guard', 'c++']);
+
+  assert.deepEqual(matchTitle('Software Security Lead (C++)'), ['software', 'security', 'c++']);
+  assert.deepEqual(matchTitle('Security Guards'), ['guard']);
+  assert.deepEqual(matchTitle('Driver'), []);
+});
+
+test('phrases excluded from tech keywords still count for other categories', () => {
+  const matchTitle = createKeywordMatcher(DEFAULT_KEYWORDS);
+
+  assert.deepEqual(matchTitle('Senior Financial Analyst'), ['financial']);
+  assert.deepEqual(matchTitle('Health Specialist (Global Health Security)'), ['health']);
+  assert.deepEqual(matchTitle('Data Analyst'), ['data', 'analyst']);
+});
+
+test('default keywords ignore the employer at the end of a title', () => {
+  const matchTitle = createKeywordMatcher(['development', 'health', 'driver', 'ministry']);
+
+  assert.deepEqual(matchTitle('Driver job at Rwanda Development Board'), ['driver']);
+  assert.deepEqual(matchTitle('Cleaning Services tender at Ministry of Health'), ['ministry']);
+  assert.deepEqual(matchTitle('Health Officer job at Ministry of Health'), ['health', 'ministry']);
 });
 
 test('punctuation in search terms is matched literally', () => {
