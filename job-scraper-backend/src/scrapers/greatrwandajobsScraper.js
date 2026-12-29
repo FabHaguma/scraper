@@ -3,7 +3,6 @@
 import axios from 'axios';
 import * as cheerio from 'cheerio';
 import { BaseScraper } from './baseScraper.js';
-import { DEFAULT_KEYWORDS } from './keywords.js';
 
 export class GreatRwandaJobsScraper extends BaseScraper {
   /**
@@ -164,17 +163,25 @@ export class GreatRwandaJobsScraper extends BaseScraper {
 
     const urlsToScrape = await this._getAllCategoryUrls();
 
+    let failedPages = 0;
+    let lastError;
+
     for (const URL of urlsToScrape) {
       console.log(`Scraping URL: ${URL}`);
-      let response;
+      let $;
       try {
-        response = await axios.get(URL, { headers: HEADERS, timeout: 20000 });
+        const response = await axios.get(URL, { headers: HEADERS, timeout: 20000 });
+        if (response.status !== 200) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        $ = cheerio.load(response.data);
       } catch (err) {
+        failedPages++;
+        lastError = err;
         console.error(`Error fetching the URL ${URL}: ${err.message}`);
         continue;
       }
 
-      const $ = cheerio.load(response.data);
       const jobContainers = $('div#js-jobs-wrapper');
       console.log(`Found ${jobContainers.length} job containers on ${URL}`);
 
@@ -284,6 +291,16 @@ export class GreatRwandaJobsScraper extends BaseScraper {
       }
     }
 
+    if (failedPages > urlsToScrape.length / 2) {
+      throw new Error(
+        `GreatRwandaJobs failed to load ${failedPages} of ${urlsToScrape.length} category pages`,
+        { cause: lastError }
+      );
+    }
+    if (!allJobs.length) {
+      throw new Error('GreatRwandaJobs returned no job listings', { cause: lastError });
+    }
+
     console.log(`Total jobs collected: ${allJobs.length}`);
 
     return { allJobs, companyNames: [...companyNames] };
@@ -293,25 +310,12 @@ export class GreatRwandaJobsScraper extends BaseScraper {
    * Override filterJobs to also check deadline validity and category field.
    */
   filterJobs(allJobs, keyword = null, customKeywords = null) {
-    const filterKeywords = customKeywords || DEFAULT_KEYWORDS;
-    let filteredJobs;
-    if (keyword) {
-      const pattern = new RegExp(
-        `\\b${keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`,
-        'i'
-      );
-      filteredJobs = allJobs.filter(
-        (job) =>
-          (pattern.test(job.title) || pattern.test(job.category)) &&
-          this._isDeadlineValid(job.deadline_date)
-      );
-    } else {
-      const keywordPattern = new RegExp(`\\b(${filterKeywords.join('|')})\\b`, 'i');
-      filteredJobs = allJobs.filter(
-        (job) =>
-          keywordPattern.test(job.title) && this._isDeadlineValid(job.deadline_date)
-      );
-    }
+    const pattern = this._buildKeywordPattern(keyword, customKeywords);
+    const filteredJobs = allJobs.filter(
+      (job) =>
+        (!pattern || pattern.test(job.title) || (keyword && pattern.test(job.category))) &&
+        this._isDeadlineValid(job.deadline_date)
+    );
 
     console.log(`Jobs after keyword filtering: ${filteredJobs.length}`);
     return filteredJobs;

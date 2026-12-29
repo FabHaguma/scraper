@@ -8,9 +8,9 @@ A full-stack web application that scrapes job listings from multiple websites ac
 |------|-------------|
 | **jobinrwanda** | Job In Rwanda |
 | **greatrwandajobs** | Great Rwanda Jobs |
-| **unjobs** | UN Jobs |
 | **opportunity** | Opportunity listings |
-| **opphubafrica** | OppHub Africa |
+
+UN Jobs (`unjobs`) and OppHub Africa (`opphubafrica`) are disabled. OppHub Africa's domain returned NXDOMAIN on 2026-12-29.
 
 ## Tech Stack
 
@@ -20,7 +20,7 @@ A full-stack web application that scrapes job listings from multiple websites ac
 
 ## Features
 
-- Scrapes job listings from five websites in a single click
+- Scrapes job listings from one selected site at a time
 - Keyword filtering with built-in categories (SWE, Data, IT, Cyber)
 - Custom keyword categories — add, remove, and toggle keywords
 - In-memory cache with a 3-hour TTL to avoid redundant requests

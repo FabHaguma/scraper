@@ -46,8 +46,10 @@ The server will start on `http://127.0.0.1:5000`.
 -   **Description:** Returns a JSON list of site names that the backend can scrape.
 -   **Success Response:**
     ```json
-    ["jobinrwanda", "greatrwandajobs", "unjobs", "opportunity", "opphubafrica"]
+    ["jobinrwanda", "greatrwandajobs", "opportunity"]
     ```
+
+UN Jobs (`unjobs`) and OppHub Africa (`opphubafrica`) are disabled. OppHub Africa's domain returned NXDOMAIN on 2026-12-29.
 
 ### 2. Scrape a Website
 

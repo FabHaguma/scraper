@@ -25,7 +25,6 @@ class ScrapeCache {
 
     const age = Date.now() - entry.timestamp;
     if (age > this.ttlMs) {
-      this.store.delete(siteName);
       console.log(`[Cache] ${siteName}: expired (age ${(age / 60000).toFixed(1)} min)`);
       return null;
     }
@@ -36,14 +35,21 @@ class ScrapeCache {
     return entry.data;
   }
 
+  /** Get the last successful scrape, including its timestamp, even if expired. */
+  getLastGood(siteName) {
+    return this.store.get(siteName) ?? null;
+  }
+
   /**
    * Store raw scraped data for a site.
    * @param {string} siteName
    * @param {{ allJobs: Array, companyNames: string[] }} data
    */
   set(siteName, data) {
-    this.store.set(siteName, { data, timestamp: Date.now() });
+    const entry = { data, timestamp: Date.now() };
+    this.store.set(siteName, entry);
     console.log(`[Cache] ${siteName}: stored ${data?.allJobs?.length ?? 0} jobs`);
+    return entry;
   }
 
   /**

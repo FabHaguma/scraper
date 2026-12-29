@@ -21,11 +21,14 @@ export class JobInRwandaScraper extends BaseScraper {
     try {
       response = await axios.get(URL, { headers: HEADERS, timeout: 15000 });
     } catch (err) {
-      console.error(`Error fetching the URL: ${err.message}`);
-      return { allJobs: [], companyNames: [] };
+      throw new Error('JobInRwanda request failed: ' + err.message, { cause: err });
     }
 
-    const $ = cheerio.load(response.data);
+    if (response.status !== 200) {
+      throw new Error(`JobInRwanda returned HTTP ${response.status}`);
+    }
+
+    const $ = cheerio.load(response.data ?? '');
     const jobElements = $('article.node--type-job');
 
     const allJobs = [];
@@ -66,6 +69,10 @@ export class JobInRwandaScraper extends BaseScraper {
         }
       }
     });
+
+    if (!allJobs.length) {
+      throw new Error('JobInRwanda returned no job listings');
+    }
 
     return { allJobs, companyNames: [...companyNames] };
   }

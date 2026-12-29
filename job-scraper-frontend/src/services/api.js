@@ -37,7 +37,11 @@ export const apiService = {
 
     const response = await fetch(url);
     if (!response.ok) {
-      throw new Error(`An error occurred: ${response.statusText}`);
+      const body = await response.json().catch(() => null);
+      const message = typeof body?.error === 'string' && body.error.trim()
+        ? body.error
+        : `Could not load jobs (HTTP ${response.status}). Please try again later.`;
+      throw new Error(message);
     }
     return response.json();
   },

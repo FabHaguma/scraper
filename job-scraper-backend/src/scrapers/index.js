@@ -3,7 +3,8 @@
 import { JobInRwandaScraper } from './jobinrwandaScraper.js';
 import { GreatRwandaJobsScraper } from './greatrwandajobsScraper.js';
 import { OpportunityScraper } from './opportunityScraper.js';
-import { OppHubAfricaScraper } from './oppHubAfricaScraper.js';
+// Disabled on 2026-12-29 because opphubafrica.com returned NXDOMAIN.
+// import { OppHubAfricaScraper } from './oppHubAfricaScraper.js';
 // import { UNJobsScraper } from './unjobsScraper.js';
 
 /**
@@ -14,6 +15,6 @@ export const SCRAPERS = {
   jobinrwanda: new JobInRwandaScraper(),
   greatrwandajobs: new GreatRwandaJobsScraper(),
   opportunity: new OpportunityScraper(),
-  opphubafrica: new OppHubAfricaScraper(),
+  // opphubafrica: new OppHubAfricaScraper(),
   // unjobs: new UNJobsScraper(),
 };

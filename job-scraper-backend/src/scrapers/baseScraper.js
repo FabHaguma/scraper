@@ -28,21 +28,18 @@ export class BaseScraper {
    * @returns {Array} Filtered jobs
    */
   filterJobs(allJobs, keyword = null, customKeywords = null) {
+    const pattern = this._buildKeywordPattern(keyword, customKeywords);
+    return pattern ? allJobs.filter((job) => pattern.test(job.title)) : allJobs;
+  }
+
+  _buildKeywordPattern(keyword, customKeywords) {
     if (keyword && keyword.toLowerCase() === 'all') {
-      return allJobs;
+      return null;
     }
 
-    const filterKeywords = customKeywords || DEFAULT_KEYWORDS;
-    let pattern;
-    if (keyword) {
-      pattern = new RegExp(
-        `\\b${keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`,
-        'i'
-      );
-    } else {
-      pattern = new RegExp(`\\b(${filterKeywords.join('|')})\\b`, 'i');
-    }
-    return allJobs.filter((job) => pattern.test(job.title));
+    const keywords = keyword ? [keyword] : (customKeywords?.length ? customKeywords : DEFAULT_KEYWORDS);
+    const escaped = keywords.map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    return new RegExp(`(?<!\\w)(?:${escaped.join('|')})(?!\\w)`, 'i');
   }
 
   /**

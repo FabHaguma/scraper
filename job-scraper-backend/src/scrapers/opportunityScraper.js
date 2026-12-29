@@ -2,7 +2,6 @@
 
 import axios from 'axios';
 import { BaseScraper } from './baseScraper.js';
-import { DEFAULT_KEYWORDS } from './keywords.js';
 
 export class OpportunityScraper extends BaseScraper {
   /**
@@ -85,25 +84,22 @@ export class OpportunityScraper extends BaseScraper {
 
     console.log(`Fetching data from ${baseUrl}...`);
 
-    let data;
+    let response;
     try {
-      const response = await axios.get(baseUrl, {
+      response = await axios.get(baseUrl, {
         params,
         headers,
         timeout: 10000,
       });
-
-      if (response.status !== 200) {
-        console.log(`Failed to fetch data: Status ${response.status}`);
-        return { allJobs: [], companyNames: [] };
-      }
-
-      data = response.data;
     } catch (err) {
-      console.error(`Error fetching from API: ${err.message}`);
-      return { allJobs: [], companyNames: [] };
+      throw new Error('Opportunity API request failed: ' + err.message, { cause: err });
     }
 
+    if (response.status !== 200) {
+      throw new Error(`Opportunity API returned HTTP ${response.status}`);
+    }
+
+    const { data } = response;
     // The API returns a list directly or a dict with results/data/items
     let rawJobs = [];
     if (Array.isArray(data)) {
@@ -117,8 +113,12 @@ export class OpportunityScraper extends BaseScraper {
     const allJobs = [];
     const companyNames = new Set();
 
+    if (!Array.isArray(rawJobs)) {
+      throw new Error('Opportunity API returned an invalid job list');
+    }
+
     for (const job of rawJobs) {
-      const slug = job.slug;
+      const slug = job?.slug;
       if (!slug) continue;
 
       const fullLink = `https://opportunity.ini.rw/en/opportunities/${slug}`;
@@ -151,6 +151,10 @@ export class OpportunityScraper extends BaseScraper {
       }
     }
 
+    if (!allJobs.length) {
+      throw new Error('Opportunity API returned no job listings');
+    }
+
     return { allJobs, companyNames: [...companyNames] };
   }
 
@@ -158,23 +162,8 @@ export class OpportunityScraper extends BaseScraper {
    * Override filterJobs to also check deadline validity.
    */
   filterJobs(allJobs, keyword = null, customKeywords = null) {
-    const filterKeywords = customKeywords || DEFAULT_KEYWORDS;
-    let filteredJobs;
-    if (keyword) {
-      // Single keyword: match title + deadline check
-      const pattern = new RegExp(
-        `\\b${keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`,
-        'i'
-      );
-      filteredJobs = allJobs.filter(
-        (job) => pattern.test(job.title) && this._isDeadlineValid(job.deadline_date)
-      );
-    } else {
-      const pattern = new RegExp(`\\b(${filterKeywords.join('|')})\\b`, 'i');
-      filteredJobs = allJobs.filter(
-        (job) => pattern.test(job.title) && this._isDeadlineValid(job.deadline_date)
-      );
-    }
-    return filteredJobs;
+    return super.filterJobs(allJobs, keyword, customKeywords).filter(
+      (job) => this._isDeadlineValid(job.deadline_date)
+    );
   }
 }

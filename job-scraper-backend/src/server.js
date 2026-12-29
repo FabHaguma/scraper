@@ -10,6 +10,40 @@ import { scrapeCache } from './cache.js';
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+// Answer before Nginx's default 60s proxy timeout, so a hanging source still
+// gives the user saved results or a clear error.
+const SCRAPE_WAIT_MS = 50 * 1000;
+const pendingScrapes = new Map();
+
+/**
+ * Scrape a site and cache the result. Requests for the same site share one
+ * scrape, which keeps running (and is cached) even if we stop waiting for it.
+ */
+function scrapeAndCache(siteName) {
+  let pending = pendingScrapes.get(siteName);
+  if (!pending) {
+    console.log(`[Scrape] ${siteName}: fetching from source…`);
+    pending = SCRAPERS[siteName].fetchAll()
+      .then((rawData) => {
+        if (!Array.isArray(rawData?.allJobs) || rawData.allJobs.length === 0) {
+          throw new Error('Scraper returned no jobs.');
+        }
+        return scrapeCache.set(siteName, rawData);
+      })
+      .finally(() => pendingScrapes.delete(siteName));
+    pendingScrapes.set(siteName, pending);
+  }
+
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`No result after ${SCRAPE_WAIT_MS / 1000}s`)),
+      SCRAPE_WAIT_MS
+    );
+  });
+  return Promise.race([pending, timeout]).finally(() => clearTimeout(timer));
+}
+
 // Enable CORS to allow the React app to make requests to this backend
 app.use(cors());
 
@@ -48,36 +82,46 @@ app.get('/api/scrape', async (req, res) => {
    * Uses an in-memory cache (3-hour TTL) to avoid re-fetching the same
    * site. Only the keyword filtering is re-applied on cached data.
    */
-  const siteName = req.query.site;
-  const keyword = req.query.keyword || null;
-  const customKeywords = req.query.keywords
-    ? req.query.keywords.split(',').map((k) => k.trim()).filter(Boolean)
-    : null;
+  const { site: siteName, keyword, keywords } = req.query;
+
+  for (const [name, value] of Object.entries({ site: siteName, keyword, keywords })) {
+    if (value !== undefined && typeof value !== 'string') {
+      return res.status(400).json({ error: `The '${name}' query parameter must be a single string.` });
+    }
+  }
 
   if (!siteName) {
     return res.status(400).json({ error: "A 'site' query parameter is required." });
   }
 
-  if (!(siteName in SCRAPERS)) {
+  if (!Object.hasOwn(SCRAPERS, siteName)) {
     return res.status(404).json({ error: `Site '${siteName}' is not supported.` });
   }
 
   const scraper = SCRAPERS[siteName];
+  const customKeywords = keywords?.split(',').map((k) => k.trim()).filter(Boolean);
 
   try {
-    // Check cache first
-    let rawData = scrapeCache.get(siteName);
+    const freshData = scrapeCache.get(siteName);
+    let entry = freshData ? scrapeCache.getLastGood(siteName) : null;
+    let stale = false;
 
-    if (!rawData) {
-      // Cache miss — fetch from website
-      console.log(`[Scrape] ${siteName}: fetching from source…`);
-      rawData = await scraper.fetchAll();
-      scrapeCache.set(siteName, rawData);
+    if (!entry) {
+      try {
+        entry = await scrapeAndCache(siteName);
+      } catch (err) {
+        console.error(`[Scrape] ${siteName}: source fetch failed:`, err);
+        entry = scrapeCache.getLastGood(siteName);
+        if (!entry) {
+          return res.status(502).json({ error: `Could not reach or read ${siteName}. Please try again later.` });
+        }
+        stale = true;
+      }
     }
 
     // Apply keyword filtering on the (possibly cached) raw data
-    const { allJobs, companyNames } = rawData;
-    let filteredJobs = scraper.filterJobs(allJobs, keyword, customKeywords);
+    const { allJobs, companyNames } = entry.data;
+    let filteredJobs = scraper.filterJobs(allJobs, keyword || null, customKeywords?.length ? customKeywords : null);
 
     // Sort by most recent published_date first
     filteredJobs.sort((a, b) => {
@@ -102,8 +146,10 @@ app.get('/api/scrape', async (req, res) => {
       total_jobs: allJobs.length,
       unique_companies: companyNames.length,
       jobs: filteredJobs,
-      cached: !!cacheInfo,
-      cache_remaining_minutes: cacheInfo ? cacheInfo.remainingMinutes : 0,
+      cached: Boolean(freshData) || stale,
+      stale,
+      last_updated: new Date(entry.timestamp).toISOString(),
+      cache_remaining_minutes: stale ? 0 : cacheInfo.remainingMinutes,
     });
   } catch (err) {
     console.error(`An error occurred while scraping ${siteName}:`, err);

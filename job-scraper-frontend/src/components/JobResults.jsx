@@ -18,6 +18,12 @@ const JobResults = ({ jobData, isLoading, error }) => {
 
       {jobData && !isLoading && (
         <>
+          {jobData.stale && (
+            <div className="error-banner" role="status">
+              <span className="error-icon" aria-hidden="true">⚠</span>
+              <span>The site could not be reached. Showing saved results from {new Date(jobData.last_updated).toLocaleString()}.</span>
+            </div>
+          )}
           <JobStats jobData={jobData} />
           <JobList jobs={jobData.jobs} />
         </>
