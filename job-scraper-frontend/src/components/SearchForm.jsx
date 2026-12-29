@@ -1,24 +1,26 @@
 // src/components/SearchForm.jsx
 
 import { useState } from 'react';
-
-const formatSiteName = (slug) =>
-  slug
-    .replace(/_/g, ' ')
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+import { formatSiteName } from '../siteNames';
 
 const SearchForm = ({
   sites,
+  sitesError,
+  retryLoad,
   selectedSite,
   setSelectedSite,
   keyword,
   setKeyword,
   onSearch,
   isLoading,
+  canSearch,
   mergedCategories,
   allCategoryNames,
   activeCategories,
   defaultCategories,
+  categoriesLoading,
+  categoriesError,
+  showingAllJobs,
   customCategories,
   toggleCategory,
   addKeywordToCategory,
@@ -32,22 +34,9 @@ const SearchForm = ({
   expandedCategory,
   setExpandedCategory,
 }) => {
-  const handleKeyDown = (e) => {
-    if (e.key === 'Enter' && !isLoading && selectedSite) onSearch();
-  };
-
-  const handleAddKeyDown = (catName) => (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      addKeywordToCategory(catName, newKeywordInput);
-    }
-  };
-
-  const handleNewCatKeyDown = (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      createCategory(newCategoryInput);
-    }
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (canSearch) onSearch();
   };
 
   const isDefaultKeyword = (catName, kw) =>
@@ -61,35 +50,42 @@ const SearchForm = ({
 
   return (
     <div className="search-panel">
-      <div className="search-panel-label">Select a source</div>
-      <div className="site-chips">
-        {sites.length > 0 ? (
-          sites.map((site) => (
-            <button
-              key={site}
-              className={`site-chip${selectedSite === site ? ' active' : ''}`}
-              onClick={() => setSelectedSite(site)}
-            >
-              {formatSiteName(site)}
-            </button>
-          ))
-        ) : (
-          <span className="site-chip" style={{ opacity: 0.5 }}>Loading sources…</span>
+      <div className="search-panel-label" id="sources-label">Select a source</div>
+      <div className="site-chips" role="group" aria-labelledby="sources-label">
+        {['all', ...(sites ?? [])].map((site) => (
+          <button
+            type="button"
+            key={site}
+            className={`site-chip${selectedSite === site ? ' active' : ''}`}
+            aria-pressed={selectedSite === site}
+            onClick={() => setSelectedSite(site)}
+          >
+            {formatSiteName(site)}
+          </button>
+        ))}
+        <span className={sites === null ? 'source-status' : 'sr-only'} role="status">
+          {sitesError || (sites === null && 'Loading sources…')}
+        </span>
+        {sitesError && (
+          <button type="button" className="site-chip" onClick={retryLoad}>Retry</button>
         )}
       </div>
 
       {/* Keyword Categories */}
       <div className="keywords-section">
         <button
+          type="button"
           className={`keywords-collapse-toggle${isCategoriesOpen ? ' open' : ''}`}
+          aria-expanded={isCategoriesOpen}
           onClick={() => setIsCategoriesOpen((v) => !v)}
         >
           <span className="collapse-label">
-            <span className={`collapse-chevron${isCategoriesOpen ? ' open' : ''}`}>›</span>
+            <span className={`collapse-chevron${isCategoriesOpen ? ' open' : ''}`} aria-hidden="true">›</span>
             Keyword categories
           </span>
           <span className="collapse-summary">
-            {activeCatCount}/{totalCatCount} active
+            {categoriesLoading ? 'Loading…' : `${activeCatCount}/${totalCatCount} active`}
+            {showingAllJobs && ', showing all jobs'}
           </span>
         </button>
 
@@ -105,132 +101,151 @@ const SearchForm = ({
 
             {/* Category tabs */}
             <div className="category-tabs">
-          {allCategoryNames.map((catName) => {
-            const isActive = activeCategories.includes(catName);
-            const isExpanded = expandedCategory === catName;
-            const isCustomOnly = !defaultCategories[catName];
-            const kwCount = (mergedCategories[catName] || []).length;
-            return (
-              <div key={catName} className="category-tab-wrapper">
-                <div className={`category-tab${isActive ? ' active' : ''}${isExpanded ? ' expanded' : ''}`}>
-                  <button
-                    className="category-toggle-btn"
-                    onClick={() => toggleCategory(catName)}
-                    title={isActive ? 'Disable category' : 'Enable category'}
-                  >
-                    <span className={`cat-checkbox${isActive ? ' checked' : ''}`} />
-                  </button>
-                  <button
-                    className="category-label-btn"
-                    onClick={() => setExpandedCategory(isExpanded ? null : catName)}
-                  >
-                    <span className="cat-name">
-                      {catName}
-                      {isCustomOnly && <span className="cat-badge">custom</span>}
-                    </span>
-                    <span className="cat-count">{kwCount}</span>
-                    <span className={`cat-chevron${isExpanded ? ' open' : ''}`}>›</span>
-                  </button>
-                </div>
-
-                {/* Expanded keyword list */}
-                {isExpanded && (
-                  <div className="category-keywords">
-                    <div className="keyword-chips">
-                      {(mergedCategories[catName] || []).map((kw) => {
-                        const isDef = isDefaultKeyword(catName, kw);
-                        return (
-                          <span key={kw} className={`keyword-chip${isDef ? ' default' : ''}`}>
-                            {kw}
-                            {!isDef && (
-                              <button
-                                className="keyword-remove"
-                                onClick={() => removeKeywordFromCategory(catName, kw)}
-                                aria-label={`Remove ${kw}`}
-                              >
-                                ×
-                              </button>
-                            )}
-                          </span>
-                        );
-                      })}
-                      {(mergedCategories[catName] || []).length === 0 && (
-                        <span className="keyword-chip default">No keywords yet</span>
-                      )}
-                    </div>
-                    <div className="keyword-input-row">
-                      <input
-                        type="text"
-                        placeholder={`Add to ${catName}…`}
-                        value={newKeywordInput}
-                        onChange={(e) => setNewKeywordInput(e.target.value)}
-                        onKeyDown={handleAddKeyDown(catName)}
-                        className="keyword-input"
-                      />
+              {allCategoryNames.map((catName) => {
+                const isActive = activeCategories.includes(catName);
+                const isExpanded = expandedCategory === catName;
+                const isCustomOnly = !defaultCategories[catName];
+                const kwCount = (mergedCategories[catName] || []).length;
+                return (
+                  <div key={catName} className="category-tab-wrapper">
+                    <div className={`category-tab${isActive ? ' active' : ''}${isExpanded ? ' expanded' : ''}`}>
                       <button
-                        className="keyword-add-btn"
-                        onClick={() => addKeywordToCategory(catName, newKeywordInput)}
-                        disabled={!newKeywordInput.trim()}
+                        className="category-toggle-btn"
+                        onClick={() => toggleCategory(catName)}
+                        aria-label={`Use ${catName} category`}
+                        aria-pressed={isActive}
                       >
-                        Add
+                        <span className={`cat-checkbox${isActive ? ' checked' : ''}`} />
+                      </button>
+                      <button
+                        className="category-label-btn"
+                        aria-expanded={isExpanded}
+                        onClick={() => setExpandedCategory(isExpanded ? null : catName)}
+                      >
+                        <span className="cat-name">
+                          {catName}
+                          {isCustomOnly && <span className="cat-badge">custom</span>}
+                        </span>
+                        <span className="cat-count">{kwCount}</span>
+                        <span className={`cat-chevron${isExpanded ? ' open' : ''}`} aria-hidden="true">›</span>
                       </button>
                     </div>
+
+                    {/* Expanded keyword list */}
+                    {isExpanded && (
+                      <div className="category-keywords">
+                        <div className="keyword-chips">
+                          {(mergedCategories[catName] || []).map((kw) => {
+                            const isDef = isDefaultKeyword(catName, kw);
+                            return (
+                              <span key={kw} className={`keyword-chip${isDef ? ' default' : ''}`}>
+                                {kw}
+                                {!isDef && (
+                                  <button
+                                    type="button"
+                                    className="keyword-remove"
+                                    onClick={() => removeKeywordFromCategory(catName, kw)}
+                                    aria-label={`Remove ${kw}`}
+                                  >
+                                    ×
+                                  </button>
+                                )}
+                              </span>
+                            );
+                          })}
+                          {(mergedCategories[catName] || []).length === 0 && (
+                            <span className="keyword-chip default">No keywords yet</span>
+                          )}
+                        </div>
+                        <form className="keyword-input-row" onSubmit={(e) => {
+                          e.preventDefault();
+                          addKeywordToCategory(catName, newKeywordInput);
+                        }}>
+                          <label className="sr-only" htmlFor="category-keyword">Add a keyword to {catName}</label>
+                          <input
+                            id="category-keyword"
+                            type="text"
+                            placeholder={`Add to ${catName}…`}
+                            value={newKeywordInput}
+                            onChange={(e) => setNewKeywordInput(e.target.value)}
+                            className="keyword-input"
+                          />
+                          <button
+                            type="submit"
+                            className="keyword-add-btn"
+                            disabled={!newKeywordInput.trim()}
+                          >
+                            Add
+                          </button>
+                        </form>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+                );
+              })}
+            </div>
 
             {/* Create new category */}
-            <div className="new-category-row">
+            <form className="new-category-row" onSubmit={(e) => {
+              e.preventDefault();
+              createCategory(newCategoryInput);
+            }}>
+              <label className="sr-only" htmlFor="new-category">New category name</label>
               <input
+                id="new-category"
                 type="text"
                 placeholder="New category name…"
                 value={newCategoryInput}
                 onChange={(e) => setNewCategoryInput(e.target.value)}
-                onKeyDown={handleNewCatKeyDown}
                 className="keyword-input"
               />
               <button
+                type="submit"
                 className="keyword-add-btn"
-                onClick={() => createCategory(newCategoryInput)}
                 disabled={!newCategoryInput.trim()}
               >
                 + Category
               </button>
-            </div>
+            </form>
           </div>
         )}
       </div>
+      {categoriesError && (
+        <p className="source-status" role="alert">
+          {categoriesError}{' '}
+          {!sitesError && (
+            <button type="button" className="reset-btn" onClick={retryLoad}>Retry</button>
+          )}
+        </p>
+      )}
 
-      <div className="search-panel-label">Search</div>
-      <div className="search-input-row">
+      <label className="search-panel-label" htmlFor="search-keyword">Search</label>
+      <form className="search-input-row" onSubmit={handleSubmit}>
         <div className="search-field">
-          <span className="search-icon">⌕</span>
+          <span className="search-icon" aria-hidden="true">⌕</span>
           <input
+            id="search-keyword"
             type="text"
             placeholder="Optional single keyword (overrides categories above)…"
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
-            onKeyDown={handleKeyDown}
           />
         </div>
         <button
+          type="submit"
           className="search-btn"
-          onClick={onSearch}
-          disabled={isLoading || !selectedSite}
+          disabled={!canSearch}
         >
           {isLoading ? (
             <>
-              <span className="spinner" />
-              Scanning…
+              <span className="spinner" aria-hidden="true" />
+              Searching…
             </>
           ) : (
-            'Launch Scan'
+            'Search jobs'
           )}
         </button>
-      </div>
+      </form>
     </div>
   );
 };

@@ -9,18 +9,24 @@ import { useJobScraper } from './hooks/useJobScraper';
 function App() {
   const {
     sites,
+    sitesError,
+    retryLoad,
     selectedSite,
     setSelectedSite,
     keyword,
     setKeyword,
     jobData,
     isLoading,
+    canSearch,
     error,
     handleSearch,
     mergedCategories,
     allCategoryNames,
     activeCategories,
     defaultCategories,
+    categoriesLoading,
+    categoriesError,
+    showingAllJobs,
     customCategories,
     toggleCategory,
     addKeywordToCategory,
@@ -41,16 +47,22 @@ function App() {
 
       <SearchForm
         sites={sites}
+        sitesError={sitesError}
+        retryLoad={retryLoad}
         selectedSite={selectedSite}
         setSelectedSite={setSelectedSite}
         keyword={keyword}
         setKeyword={setKeyword}
         onSearch={handleSearch}
         isLoading={isLoading}
+        canSearch={canSearch}
         mergedCategories={mergedCategories}
         allCategoryNames={allCategoryNames}
         activeCategories={activeCategories}
         defaultCategories={defaultCategories}
+        categoriesLoading={categoriesLoading}
+        categoriesError={categoriesError}
+        showingAllJobs={showingAllJobs}
         customCategories={customCategories}
         toggleCategory={toggleCategory}
         addKeywordToCategory={addKeywordToCategory}

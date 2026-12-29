@@ -2,7 +2,7 @@
 
 const SkeletonLoader = () => {
   return (
-    <div className="skeleton-container">
+    <div className="skeleton-container" aria-hidden="true">
       <div className="skeleton-stats">
         <div className="skeleton-stat" />
         <div className="skeleton-stat" />
@@ -12,7 +12,7 @@ const SkeletonLoader = () => {
       <div className="skeleton-card" />
       <div className="skeleton-card" />
       <div className="skeleton-card" />
-      <p className="skeleton-text">Scanning job board… this may take a moment</p>
+      <p className="skeleton-text">The first search can take up to 50 seconds.</p>
     </div>
   );
 };

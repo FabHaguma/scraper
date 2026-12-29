@@ -3,13 +3,14 @@
 import axios from 'axios';
 import * as cheerio from 'cheerio';
 import { BaseScraper } from './baseScraper.js';
+import { toIsoDate } from './dateUtils.js';
 
 export class JobInRwandaScraper extends BaseScraper {
   /**
    * Scraper for 'jobinrwanda.com' with filtering and date extraction.
    */
   async fetchAll() {
-    const URL = 'https://www.jobinrwanda.com/jobs/all';
+    const listingsUrl = 'https://www.jobinrwanda.com/jobs/all';
     const BASE_URL = 'https://www.jobinrwanda.com';
 
     const HEADERS = {
@@ -19,7 +20,7 @@ export class JobInRwandaScraper extends BaseScraper {
 
     let response;
     try {
-      response = await axios.get(URL, { headers: HEADERS, timeout: 15000 });
+      response = await axios.get(listingsUrl, { headers: HEADERS, timeout: 15000 });
     } catch (err) {
       throw new Error('JobInRwanda request failed: ' + err.message, { cause: err });
     }
@@ -33,40 +34,44 @@ export class JobInRwandaScraper extends BaseScraper {
 
     const allJobs = [];
     const companyNames = new Set();
+    const links = new Set();
 
     jobElements.each((_, el) => {
       const $el = $(el);
-      const titleEl = $el.find('h5.card-title');
-      const linkEl = titleEl.closest('a').length ? titleEl.closest('a') : titleEl.parent('a');
-      const companyEl = $el.find('p.card-text > a').first();
+      const titleEl = $el.find('h5.card-title').first();
+      const title = titleEl.text().trim();
+      const href = titleEl.closest('a').attr('href');
+      if (!title || !href || !URL.canParse(href, BASE_URL)) return;
 
-      // Extract the full text block to get dates
+      const jobUrl = new URL(href, BASE_URL);
+      if (jobUrl.protocol !== 'https:' && jobUrl.protocol !== 'http:') return;
+      const link = jobUrl.href;
+      if (links.has(link)) return;
+      links.add(link);
+
       const cardTextEl = $el.find('p.card-text').first();
-      const fullCardText = cardTextEl.text().replace(/\s+/g, ' ').trim();
+      const company = cardTextEl.children('a').first().text().trim() || 'N/A';
+      const marker = cardTextEl.find('.fa-map-marker-alt').get(0);
+      const locationText = marker?.nextSibling?.data?.split('|', 1)[0].trim();
+      const location = locationText && locationText !== 'N/A' ? locationText : null;
 
-      // Use regex to find the dates
-      const publishedMatch = fullCardText.match(/Published on ([\d-]+)/);
-      const deadlineMatch = fullCardText.match(/Deadline ([\d-]+)/);
+      const metadata = cardTextEl.contents().toArray();
+      const lineBreak = metadata.findIndex((node) => node.name === 'br');
+      const cardText = $(lineBreak < 0 ? metadata : metadata.slice(0, lineBreak)).text();
+      const publishedDate = cardText.match(/(?:^|\|)\s*Published on\s+([^|]+)/i)?.[1].trim() || 'N/A';
+      const deadlineDate = cardText.match(/(?:^|\|)\s*Deadline\s+([^|]+)/i)?.[1].trim() || 'N/A';
 
-      const publishedDate = publishedMatch ? publishedMatch[1] : 'N/A';
-      const deadlineDate = deadlineMatch ? deadlineMatch[1] : 'N/A';
+      allJobs.push({
+        title,
+        company,
+        link,
+        location,
+        published_date: toIsoDate(publishedDate) ?? publishedDate,
+        deadline_date: toIsoDate(deadlineDate) ?? deadlineDate,
+      });
 
-      if (titleEl.length && linkEl.length) {
-        const title = titleEl.text().trim();
-        const link = BASE_URL + linkEl.attr('href');
-        const company = companyEl.length ? companyEl.text().trim() : 'N/A';
-
-        allJobs.push({
-          title,
-          company,
-          link,
-          published_date: publishedDate,
-          deadline_date: deadlineDate,
-        });
-
-        if (company !== 'N/A') {
-          companyNames.add(company);
-        }
+      if (company !== 'N/A') {
+        companyNames.add(company);
       }
     });
 
@@ -74,6 +79,6 @@ export class JobInRwandaScraper extends BaseScraper {
       throw new Error('JobInRwanda returned no job listings');
     }
 
-    return { allJobs, companyNames: [...companyNames] };
+    return { allJobs, companyNames: [...companyNames], complete: true };
   }
 }

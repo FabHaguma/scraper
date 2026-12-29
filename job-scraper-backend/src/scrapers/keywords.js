@@ -29,3 +29,17 @@ export const DEFAULT_CATEGORIES = {
 export const DEFAULT_KEYWORDS = [
   ...new Set(Object.values(DEFAULT_CATEGORIES).flat()),
 ];
+
+/**
+ * Non-tech phrases that contain a default keyword in source titles.
+ */
+export const DEFAULT_EXCLUSIONS = [
+  'business development officer',
+  'civil engineer',
+  'college of engineering',
+  'financial analyst',
+  'global health security',
+  'mine planning engineer',
+  'security guard',
+  'water supply system',
+];

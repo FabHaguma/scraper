@@ -7,6 +7,9 @@ services:
       - caddy_network
     environment:
       - PORT=5000
+      - SCRAPE_INTERVAL_HOURS=${SCRAPE_INTERVAL_HOURS:-3}
+    volumes:
+      - jobscraper_data:/data
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:5000/api/sites').then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"]
       interval: 10s
@@ -27,3 +30,6 @@ services:
 networks:
   caddy_network:
     external: true
+
+volumes:
+  jobscraper_data:

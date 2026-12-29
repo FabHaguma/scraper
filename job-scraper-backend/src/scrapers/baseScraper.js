@@ -1,6 +1,20 @@
 // src/scrapers/baseScraper.js
 
-import { DEFAULT_KEYWORDS } from './keywords.js';
+import { DEFAULT_EXCLUSIONS, DEFAULT_KEYWORDS } from './keywords.js';
+
+const defaultKeywords = new Set(DEFAULT_KEYWORDS);
+
+export function buildKeywordPattern(terms, flags = 'i') {
+  if (!terms.length) return null;
+
+  const escaped = terms.map((term) => {
+    const literal = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return term.length >= 3 && /[a-z]$/i.test(term) ? `${literal}s?` : literal;
+  });
+  return new RegExp(`(?<!\\w)(?:${escaped.join('|')})(?!\\w)`, flags);
+}
+
+const exclusions = buildKeywordPattern(DEFAULT_EXCLUSIONS, 'gi');
 
 /**
  * Abstract base class for a web scraper.
@@ -9,18 +23,19 @@ import { DEFAULT_KEYWORDS } from './keywords.js';
  */
 export class BaseScraper {
   /**
-   * Fetch ALL jobs from the source (no keyword filtering).
-   * Must be implemented by each subclass.
+   * Fetch and normalize jobs without keyword filtering. Jobs have unique
+   * absolute links, nullable locations, and dates in YYYY-MM-DD when readable.
+   * A successful result contains at least one job. Set complete to false for
+   * a partial result.
    *
-   * @returns {Promise<{ allJobs: Array, companyNames: string[] }>}
+   * @returns {Promise<{ allJobs: Array, companyNames: string[], complete?: boolean }>}
    */
   async fetchAll() {
     throw new Error('fetchAll() must be implemented by subclass');
   }
 
   /**
-   * Filter a raw job list by keyword or keyword list.
-   * Subclasses can override for custom filtering (e.g. deadline checks).
+   * Return a new array of matching jobs. Subclasses may also check deadlines.
    *
    * @param {Array} allJobs - The raw jobs array from fetchAll()
    * @param {string|null} keyword - Single keyword override
@@ -28,35 +43,18 @@ export class BaseScraper {
    * @returns {Array} Filtered jobs
    */
   filterJobs(allJobs, keyword = null, customKeywords = null) {
-    const pattern = this._buildKeywordPattern(keyword, customKeywords);
-    return pattern ? allJobs.filter((job) => pattern.test(job.title)) : allJobs;
-  }
-
-  _buildKeywordPattern(keyword, customKeywords) {
-    if (keyword && keyword.toLowerCase() === 'all') {
-      return null;
+    if (keyword) {
+      if (keyword.toLowerCase() === 'all') return allJobs.slice();
+      const pattern = buildKeywordPattern([keyword]);
+      return allJobs.filter((job) => pattern.test(job.title));
     }
 
-    const keywords = keyword ? [keyword] : (customKeywords?.length ? customKeywords : DEFAULT_KEYWORDS);
-    const escaped = keywords.map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-    return new RegExp(`(?<!\\w)(?:${escaped.join('|')})(?!\\w)`, 'i');
-  }
+    const keywords = customKeywords?.length ? customKeywords : DEFAULT_KEYWORDS;
+    const defaults = buildKeywordPattern(keywords.filter((term) => defaultKeywords.has(term.toLowerCase())));
+    const userAdded = buildKeywordPattern(keywords.filter((term) => !defaultKeywords.has(term.toLowerCase())));
 
-  /**
-   * High-level scrape: fetch all then filter.
-   * Used when cache is not involved (or called by server with cached data).
-   *
-   * @param {string|null} keyword
-   * @param {string[]|null} customKeywords
-   * @returns {Promise<{total_jobs: number, unique_companies: number, jobs: Array}>}
-   */
-  async scrape(keyword = null, customKeywords = null) {
-    const { allJobs, companyNames } = await this.fetchAll();
-    const filteredJobs = this.filterJobs(allJobs, keyword, customKeywords);
-    return {
-      total_jobs: allJobs.length,
-      unique_companies: companyNames.length,
-      jobs: filteredJobs,
-    };
+    return allJobs.filter(({ title }) =>
+      userAdded?.test(title) || defaults?.test(title.replace(exclusions, ' '))
+    );
   }
 }

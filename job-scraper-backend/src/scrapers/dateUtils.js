@@ -1,59 +1,88 @@
+const MONTHS = [
+  'january', 'february', 'march', 'april', 'may', 'june',
+  'july', 'august', 'september', 'october', 'november', 'december',
+];
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function localDate(year, month, day) {
+  year = Number(year);
+  month = Number(month);
+  day = Number(day);
+  if (year < 1 || month < 1 || month > 12 || day < 1 || day > 31) return null;
+
+  const date = new Date(0);
+  date.setHours(0, 0, 0, 0);
+  date.setFullYear(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
+    ? date
+    : null;
+}
+
+function daysAgo(days) {
+  const date = new Date();
+  date.setHours(0, 0, 0, 0);
+  date.setDate(date.getDate() - days);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 export function parseDateString(dateStr) {
-  if (!dateStr || dateStr === 'N/A' || dateStr.trim() === '') return null;
+  if (typeof dateStr !== 'string') return null;
   const str = dateStr.trim();
 
-  // Try parsing things like "4 Days Ago" to today minus 4 days
-  const relativeMatch = str.match(/(\d+)\s+days?\s+ago/i);
-  if (relativeMatch) {
-    return new Date(Date.now() - parseInt(relativeMatch[1], 10) * 24 * 60 * 60 * 1000);
-  }
-  if (/today/i.test(str)) return new Date();
-  if (/yesterday/i.test(str)) return new Date(Date.now() - 24 * 60 * 60 * 1000);
+  if (/^today$/i.test(str)) return daysAgo(0);
+  if (/^yesterday$/i.test(str)) return daysAgo(1);
+  const relative = str.match(/^(\d+)\s+days?\s+ago$/i);
+  if (relative) return daysAgo(Number(relative[1]));
 
-  // dd-mm-yyyy or dd/mm/yyyy
-  const ddmmyyyy = str.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})$/);
-  if (ddmmyyyy) {
-    return new Date(
-      parseInt(ddmmyyyy[3], 10),
-      parseInt(ddmmyyyy[2], 10) - 1,
-      parseInt(ddmmyyyy[1], 10)
-    );
-  }
-  
-  // yyyy-mm-dd
-  const yyyymmdd = str.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})$/);
-  if (yyyymmdd) {
-    return new Date(
-      parseInt(yyyymmdd[1], 10),
-      parseInt(yyyymmdd[2], 10) - 1,
-      parseInt(yyyymmdd[3], 10)
-    );
-  }
+  const dayFirst = str.match(/^(\d{1,2})([-/])(\d{1,2})\2(\d{4})$/);
+  if (dayFirst) return localDate(dayFirst[4], dayFirst[3], dayFirst[1]);
 
-  // Handle ISO / basic standard formats parsed by Date.parse
-  const parsed = Date.parse(str);
-  if (!isNaN(parsed)) {
-    return new Date(parsed);
-  }
+  const yearFirst = str.match(/^(\d{4})([-/])(\d{1,2})\2(\d{1,2})$/);
+  if (yearFirst) return localDate(yearFirst[1], yearFirst[3], yearFirst[4]);
 
-  return null;
+  // The API encodes calendar dates as ISO timestamps, often at midnight UTC.
+  const iso = str.match(/^(\d{4})-(\d{2})-(\d{2})T/i);
+  if (iso) return Number.isNaN(Date.parse(str)) ? null : localDate(iso[1], iso[2], iso[3]);
+
+  const weekday = /^(?:mon(?:day)?|tue(?:sday)?|wed(?:nesday)?|thu(?:rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?),\s*/i;
+  const withoutWeekday = str.replace(weekday, '');
+  const dayMonthYear = withoutWeekday.match(/^(\d{1,2})(?:st|nd|rd|th)?\s*([a-z]+),?\s+(\d{4})$/i);
+  const monthDayYear = withoutWeekday.match(/^([a-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/i);
+  if (!dayMonthYear && !monthDayYear) return null;
+
+  const day = dayMonthYear?.[1] ?? monthDayYear[2];
+  const month = dayMonthYear?.[2] ?? monthDayYear[1];
+  const year = (dayMonthYear ?? monthDayYear)[3];
+  const name = month.toLowerCase().replace(/^febuary$/, 'february');
+  const monthNumber = MONTHS.findIndex((item) => item === name || item.slice(0, 3) === name) + 1;
+  return localDate(year, monthNumber, day);
+}
+
+export function toIsoDate(dateStr) {
+  const date = parseDateString(dateStr);
+  if (!date) return null;
+
+  const year = String(date.getFullYear()).padStart(4, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function isDeadlineValid(dateStr) {
+  const deadline = parseDateString(dateStr);
+  return !deadline || deadline >= daysAgo(14);
 }
 
 export function formatPublishedDate(dateStr) {
   if (!dateStr || dateStr === 'N/A') return 'N/A';
-  
+
   const dateObject = parseDateString(dateStr);
   if (!dateObject) return dateStr;
 
-  const diffMs = Date.now() - dateObject.getTime();
-  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
-  if (diffDays === 0) return "Today";
-  if (diffDays === 1) return "1 Day Ago";
-  if (diffDays > 1) return `${diffDays} Days Ago`;
-  if (diffDays < 0) return "Today"; 
-
-  return dateStr;
+  const diffDays = Math.round((daysAgo(0) - dateObject) / DAY_MS);
+  if (diffDays <= 0) return 'Today';
+  if (diffDays === 1) return '1 Day Ago';
+  return `${diffDays} Days Ago`;
 }
 
 export function formatDeadlineDate(dateStr) {
@@ -65,9 +94,8 @@ export function formatDeadlineDate(dateStr) {
     weekday: 'long',
     month: 'long',
     day: 'numeric',
-    year: 'numeric'
+    year: 'numeric',
   });
 
-  let formatted = formatter.format(dateObject);
-  return formatted.replace(/(\d{1,2}),\s+(\d{4})/, '$1 $2');
+  return formatter.format(dateObject).replace(/(\d{1,2}),\s+(\d{4})/, '$1 $2');
 }

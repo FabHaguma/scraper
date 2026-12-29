@@ -2,112 +2,84 @@
 
 import axios from 'axios';
 import * as cheerio from 'cheerio';
-import { BaseScraper } from './baseScraper.js';
+import { BaseScraper, buildKeywordPattern } from './baseScraper.js';
+import { isDeadlineValid, toIsoDate } from './dateUtils.js';
 
-export class GreatRwandaJobsScraper extends BaseScraper {
-  /**
-   * Scraper for 'greatrwandajobs.com' job listings.
-   */
+const BASE_URL = 'https://www.greatrwandajobs.com';
+const HEADERS = {
+  'User-Agent':
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+};
+const FALLBACK_CATEGORIES = [
+  { value: '10', name: 'Engineering jobs in Rwanda' },
+  { value: '13', name: 'Computer/ IT jobs in Rwanda' },
+  { value: '47', name: 'Data, Monitoring, and Research jobs in Rwanda' },
+  { value: '52', name: 'Technician jobs in Rwanda' },
+];
 
-  _isDeadlineValid(deadlineDateStr) {
-    if (deadlineDateStr === 'N/A' || !deadlineDateStr.trim()) {
-      return true; // Include jobs without deadline information
-    }
+async function mapWithConcurrency(items, limit, mapItem) {
+  const results = new Array(items.length);
+  let nextIndex = 0;
 
-    try {
-      const dateFormats = [
-        // "Wednesday, May 28 2025" — full weekday, full month
-        /^[A-Za-z]+,\s+([A-Za-z]+)\s+(\d{1,2})\s+(\d{4})$/,
-        // "15 July 2025"
-        /^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/,
-        // "15-07-2025"
-        /^(\d{1,2})-(\d{1,2})-(\d{4})$/,
-        // "15/07/2025"
-        /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/,
-        // "2025-07-15"
-        /^(\d{4})-(\d{1,2})-(\d{1,2})$/,
-        // "July 15, 2025"
-        /^([A-Za-z]+)\s+(\d{1,2}),\s+(\d{4})$/,
-      ];
-
-      let deadlineDate = null;
-      const str = deadlineDateStr.trim();
-
-      // Try Date.parse first (handles many formats)
-      const parsed = Date.parse(str);
-      if (!isNaN(parsed)) {
-        deadlineDate = new Date(parsed);
-      }
-
-      if (!deadlineDate) {
-        // Try dd-mm-yyyy
-        const ddmmyyyy = str.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
-        if (ddmmyyyy) {
-          deadlineDate = new Date(
-            parseInt(ddmmyyyy[3]),
-            parseInt(ddmmyyyy[2]) - 1,
-            parseInt(ddmmyyyy[1])
-          );
-        }
-      }
-
-      if (!deadlineDate) {
-        // Try dd/mm/yyyy
-        const ddmmyyyySlash = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-        if (ddmmyyyySlash) {
-          deadlineDate = new Date(
-            parseInt(ddmmyyyySlash[3]),
-            parseInt(ddmmyyyySlash[2]) - 1,
-            parseInt(ddmmyyyySlash[1])
-          );
-        }
-      }
-
-      if (!deadlineDate || isNaN(deadlineDate.getTime())) {
-        console.log(`Warning: Could not parse date format: ${deadlineDateStr}`);
-        return true; // Include jobs with unparseable dates
-      }
-
-      const today = new Date();
-      const twoWeeksAgo = new Date(today.getTime() - 14 * 24 * 60 * 60 * 1000);
-
-      return deadlineDate >= twoWeeksAgo;
-    } catch (err) {
-      console.error(`Error parsing deadline date '${deadlineDateStr}':`, err);
-      return true;
+  async function worker() {
+    while (nextIndex < items.length) {
+      const index = nextIndex++;
+      results[index] = await mapItem(items[index]);
     }
   }
 
-  async _fetchCategoriesFromWebsite() {
-    const HEADERS = {
-      'User-Agent':
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
-    };
+  await Promise.all(Array.from({ length: Math.min(items.length, limit) }, worker));
+  return results;
+}
 
+function parseJobs(html) {
+  const $ = cheerio.load(html);
+  const jobs = [];
+  $('div#js-jobs-wrapper div.js-toprow').each((_, el) => {
+    const job = $(el);
+    const titleElement = job.find('a.jobtitle').first();
+    const title = titleElement.text().trim();
+    const href = titleElement.attr('href');
+    if (!title || !href || !URL.canParse(href, BASE_URL)) return;
+    const jobUrl = new URL(href, BASE_URL);
+    if (jobUrl.protocol !== 'https:' && jobUrl.protocol !== 'http:') return;
+
+    const fields = new Map();
+    job.find('div.js-second-row .js-fields').each((_, field) => {
+      const label = $(field).children('span.js-bold').first().text().trim();
+      if (label) fields.set(label, $(field).text().trimStart().slice(label.length).trim());
+    });
+
+    const publishedDate = fields.get('Posted:') || 'N/A';
+    const deadlineDate = fields.get('Deadline of this Job:') || 'N/A';
+    const dutyStation = fields.get('Duty Station:');
+
+    jobs.push({
+      title,
+      company: job.find('div.js-image img').first().attr('title')?.trim() || 'N/A',
+      link: jobUrl.href,
+      location: dutyStation && dutyStation !== 'N/A' ? dutyStation : null,
+      category: fields.get('Job Category:') || 'N/A',
+      published_date: toIsoDate(publishedDate) ?? publishedDate,
+      deadline_date: toIsoDate(deadlineDate) ?? deadlineDate,
+    });
+  });
+  return jobs;
+}
+
+export class GreatRwandaJobsScraper extends BaseScraper {
+  async _fetchCategoriesFromWebsite() {
     try {
-      const response = await axios.get('https://www.greatrwandajobs.com/jobs/', {
-        headers: HEADERS,
-        timeout: 20000,
-      });
+      const response = await axios.get(`${BASE_URL}/jobs/`, { headers: HEADERS, timeout: 20000 });
+      if (response.status !== 200) throw new Error(`HTTP ${response.status}`);
 
       const $ = cheerio.load(response.data);
-      const categorySelect = $('select#category[name="category[]"]');
-
-      if (!categorySelect.length) {
-        console.log('Warning: Category select element not found on webpage');
-        return [];
-      }
-
       const categories = [];
-      categorySelect.find('option').each((_, option) => {
+      $('select#category[name="category[]"] option').each((_, option) => {
         const value = $(option).attr('value');
         const name = $(option).text().trim();
-        if (value && name) {
-          categories.push({ value, name });
-        }
+        if (value && name) categories.push({ value, name });
       });
-
-      console.log(`Successfully fetched ${categories.length} categories from website`);
       return categories;
     } catch (err) {
       console.error(`Error fetching categories from website: ${err.message}`);
@@ -115,185 +87,53 @@ export class GreatRwandaJobsScraper extends BaseScraper {
     }
   }
 
-  async _getAllCategoryUrls() {
-    let allCategories = await this._fetchCategoriesFromWebsite();
-
-    if (allCategories.length === 0) {
-      console.log('Using fallback static categories');
-      allCategories = [
-        { value: '10', name: 'Engineering jobs in Rwanda' },
-        { value: '13', name: 'Computer/ IT jobs in Rwanda' },
-        { value: '47', name: 'Data, Monitoring, and Research jobs in Rwanda' },
-        { value: '52', name: 'Technician jobs in Rwanda' },
-      ];
-    }
-
-    const urls = [];
-
-    for (const category of allCategories) {
-      let formattedName = category.name.toLowerCase();
-      formattedName = formattedName.replace(/[^a-z0-9\s/\-]/g, '');
-      formattedName = formattedName.replace(/[\s/]+/g, '-');
-      formattedName = formattedName.replace(/^-+|-+$/g, '');
-
-      const url = `https://www.greatrwandajobs.com/job-categories/newest-jobs/category-${formattedName}-${category.value}`;
-      urls.push(url);
-    }
-
-    console.log(`Built ${urls.length} category URLs for full fetch`);
-
-    if (urls.length === 0) {
-      urls.push(
-        'https://www.greatrwandajobs.com/job-categories/newest-jobs/category-computer-it-jobs-in-rwanda-13'
-      );
-    }
-
-    return urls;
-  }
-
   async fetchAll() {
-    const BASE_URL = 'https://www.greatrwandajobs.com';
-    const HEADERS = {
-      'User-Agent':
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
-    };
+    const allCategories = await this._fetchCategoriesFromWebsite();
+    const usingFallback = allCategories.length === 0;
+    if (usingFallback) console.log('Using fallback static categories');
+
+    const categories = usingFallback ? FALLBACK_CATEGORIES : allCategories;
+    const pages = await mapWithConcurrency(categories, 4, async ({ name, value }) => {
+      const slug = name.toLowerCase()
+        .replace(/[^a-z0-9\s/\-]/g, '')
+        .replace(/[\s/]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+      const url = `${BASE_URL}/job-categories/newest-jobs/category-${slug}-${value}`;
+
+      try {
+        const response = await axios.get(url, { headers: HEADERS, timeout: 20000 });
+        if (response.status !== 200) throw new Error(`HTTP ${response.status}`);
+        return { jobs: parseJobs(response.data) };
+      } catch (error) {
+        console.error(`Error fetching the URL ${url}: ${error.message}`);
+        return { error };
+      }
+    });
 
     const allJobs = [];
+    const links = new Set();
     const companyNames = new Set();
-
-    const urlsToScrape = await this._getAllCategoryUrls();
-
     let failedPages = 0;
     let lastError;
 
-    for (const URL of urlsToScrape) {
-      console.log(`Scraping URL: ${URL}`);
-      let $;
-      try {
-        const response = await axios.get(URL, { headers: HEADERS, timeout: 20000 });
-        if (response.status !== 200) {
-          throw new Error(`HTTP ${response.status}`);
-        }
-        $ = cheerio.load(response.data);
-      } catch (err) {
+    for (const page of pages) {
+      if (page.error) {
         failedPages++;
-        lastError = err;
-        console.error(`Error fetching the URL ${URL}: ${err.message}`);
+        lastError = page.error;
         continue;
       }
 
-      const jobContainers = $('div#js-jobs-wrapper');
-      console.log(`Found ${jobContainers.length} job containers on ${URL}`);
-
-      const jobElements = [];
-      jobContainers.each((_, container) => {
-        const toprow = $(container).find('div.js-toprow');
-        if (toprow.length) {
-          jobElements.push(toprow);
-        }
-      });
-
-      console.log(`Found ${jobElements.length} job elements on ${URL}`);
-
-      for (const jobEl of jobElements) {
-        const $job = $(jobEl);
-        const titleElement = $job.find('a.jobtitle');
-        if (!titleElement.length) {
-          console.log('Skipping job element: no title found');
-          continue;
-        }
-
-        const title = titleElement.text().trim();
-        const link = BASE_URL + titleElement.attr('href');
-
-        // Extract company
-        let company = 'N/A';
-        const companyDiv = $job.find('div.js-image');
-        if (companyDiv.length) {
-          const companyImg = companyDiv.find('img');
-          if (companyImg.length) {
-            company = companyImg.attr('title') || 'N/A';
-          }
-        }
-
-        const detailsContainer = $job.find('div.js-second-row');
-        let category = 'N/A';
-        let postedDate = 'N/A';
-        let deadlineDate = 'N/A';
-        let dutyStation = 'N/A';
-
-        if (detailsContainer.length) {
-          // Extract category
-          const categorySpan = detailsContainer.find('span').filter(function () {
-            return $(this).text().trim() === 'Job Category:';
-          });
-          if (categorySpan.length) {
-            const nextText = categorySpan[0].nextSibling;
-            if (nextText) {
-              category = nextText.nodeValue ? nextText.nodeValue.trim() : 'N/A';
-            }
-          }
-
-          // Extract posted date
-          const postedSpan = detailsContainer.find('span').filter(function () {
-            return $(this).text().trim() === 'Posted:';
-          });
-          if (postedSpan.length) {
-            const nextText = postedSpan[0].nextSibling;
-            if (nextText) {
-              postedDate = nextText.nodeValue ? nextText.nodeValue.trim() : 'N/A';
-            }
-          }
-
-          // Extract deadline
-          const deadlineSpan = detailsContainer.find('span').filter(function () {
-            return /Deadline of this Job/i.test($(this).text());
-          });
-          if (deadlineSpan.length) {
-            const deadlineText = deadlineSpan.parent().text().trim();
-            if (deadlineText.includes(':')) {
-              deadlineDate = deadlineText.split(':').slice(1).join(':').trim();
-            }
-          }
-
-          // Extract duty station
-          const dutySpan = detailsContainer.find('span').filter(function () {
-            return $(this).text().trim() === 'Duty Station:';
-          });
-          if (dutySpan.length) {
-            const nextText = dutySpan[0].nextSibling;
-            if (nextText) {
-              dutyStation = nextText.nodeValue ? nextText.nodeValue.trim() : 'N/A';
-            }
-          }
-        }
-
-        const jobData = {
-          title,
-          company,
-          link,
-          category,
-          published_date: postedDate,
-          deadline_date: deadlineDate,
-          duty_station: dutyStation,
-        };
-
-        // Avoid duplicates
-        if (!allJobs.some((existing) => existing.link === link)) {
-          allJobs.push(jobData);
-        } else {
-          console.log(`Skipped duplicate job: ${title}`);
-        }
-
-        if (company !== 'N/A') {
-          companyNames.add(company);
-        }
+      for (const job of page.jobs) {
+        if (links.has(job.link)) continue;
+        links.add(job.link);
+        allJobs.push(job);
+        if (job.company !== 'N/A') companyNames.add(job.company);
       }
     }
 
-    if (failedPages > urlsToScrape.length / 2) {
+    if (failedPages > pages.length / 2) {
       throw new Error(
-        `GreatRwandaJobs failed to load ${failedPages} of ${urlsToScrape.length} category pages`,
+        `GreatRwandaJobs failed to load ${failedPages} of ${pages.length} category pages`,
         { cause: lastError }
       );
     }
@@ -301,23 +141,15 @@ export class GreatRwandaJobsScraper extends BaseScraper {
       throw new Error('GreatRwandaJobs returned no job listings', { cause: lastError });
     }
 
-    console.log(`Total jobs collected: ${allJobs.length}`);
-
-    return { allJobs, companyNames: [...companyNames] };
+    return { allJobs, companyNames: [...companyNames], complete: !usingFallback && failedPages === 0 };
   }
 
-  /**
-   * Override filterJobs to also check deadline validity and category field.
-   */
+  // A single search term can also match the category. Both modes check deadlines.
   filterJobs(allJobs, keyword = null, customKeywords = null) {
-    const pattern = this._buildKeywordPattern(keyword, customKeywords);
-    const filteredJobs = allJobs.filter(
-      (job) =>
-        (!pattern || pattern.test(job.title) || (keyword && pattern.test(job.category))) &&
-        this._isDeadlineValid(job.deadline_date)
-    );
-
-    console.log(`Jobs after keyword filtering: ${filteredJobs.length}`);
-    return filteredJobs;
+    const pattern = keyword && keyword.toLowerCase() !== 'all' ? buildKeywordPattern([keyword]) : null;
+    const matched = pattern
+      ? allJobs.filter((job) => pattern.test(job.title) || pattern.test(job.category ?? ''))
+      : super.filterJobs(allJobs, keyword, customKeywords);
+    return matched.filter((job) => isDeadlineValid(job.deadline_date));
   }
 }

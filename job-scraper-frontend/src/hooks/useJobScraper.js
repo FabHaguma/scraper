@@ -1,10 +1,11 @@
 // src/hooks/useJobScraper.js
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { apiService } from '../services/api';
 
 const STORAGE_KEY_CUSTOM_CATS = 'jobScraper_customCategories';
 const STORAGE_KEY_ACTIVE_CATS = 'jobScraper_activeCategories';
+const EMPTY_CATEGORIES = {};
 
 const loadFromStorage = (key, fallback) => {
   try {
@@ -16,8 +17,10 @@ const loadFromStorage = (key, fallback) => {
 };
 
 export const useJobScraper = () => {
-  const [sites, setSites] = useState([]);
-  const [selectedSite, setSelectedSite] = useState('');
+  const [sites, setSites] = useState(null);
+  const [sitesError, setSitesError] = useState(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [selectedSite, setSelectedSite] = useState('all');
   const [keyword, setKeyword] = useState('');
   const [jobData, setJobData] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -25,7 +28,10 @@ export const useJobScraper = () => {
 
   // Category management
   // defaultCategories: { SWE: [...], DATA: [...], ... } from the backend
-  const [defaultCategories, setDefaultCategories] = useState({});
+  const [loadedCategories, setLoadedCategories] = useState(null);
+  const [categoriesError, setCategoriesError] = useState(null);
+  const defaultCategories = loadedCategories ?? EMPTY_CATEGORIES;
+  const categoriesLoading = loadedCategories === null && !categoriesError;
 
   // customCategories: user overrides/additions stored in localStorage
   // Shape: { SWE: ['extra1'], MYCAT: ['kw1', 'kw2'] }
@@ -36,7 +42,7 @@ export const useJobScraper = () => {
   );
 
   // activeCategories: set of category names currently enabled for filtering
-  const [activeCategories, setActiveCategories] = useState(() =>
+  const [savedActiveCategories, setActiveCategories] = useState(() =>
     loadFromStorage(STORAGE_KEY_ACTIVE_CATS, null) // null = all active
   );
 
@@ -51,45 +57,35 @@ export const useJobScraper = () => {
   }, [customCategories]);
 
   useEffect(() => {
-    if (activeCategories !== null) {
-      localStorage.setItem(STORAGE_KEY_ACTIVE_CATS, JSON.stringify(activeCategories));
+    if (savedActiveCategories !== null) {
+      localStorage.setItem(STORAGE_KEY_ACTIVE_CATS, JSON.stringify(savedActiveCategories));
     }
-  }, [activeCategories]);
+  }, [savedActiveCategories]);
 
-  // Fetch initial data
   useEffect(() => {
-    const fetchInitialData = async () => {
-      try {
-        const [sitesData, categoriesData] = await Promise.all([
-          apiService.getSites(),
-          apiService.getDefaultCategories(),
-        ]);
-        setSites(sitesData);
-        if (sitesData.length > 0) setSelectedSite(sitesData[0]);
-        setDefaultCategories(categoriesData);
+    const controller = new AbortController();
+    apiService.getSites(controller.signal).then(setSites).catch(() => {
+      if (!controller.signal.aborted) setSitesError('Could not load sources.');
+    });
+    return () => controller.abort();
+  }, [loadAttempt]);
 
-        // If no activeCats stored yet, activate all
-        setActiveCategories((prev) => {
-          if (prev === null) {
-            const allCats = [
-              ...new Set([
-                ...Object.keys(categoriesData),
-                ...Object.keys(loadFromStorage(STORAGE_KEY_CUSTOM_CATS, {})),
-              ]),
-            ];
-            return allCats;
-          }
-          return prev;
-        });
-      } catch (err) {
-        setError(err.message);
-      }
-    };
-    fetchInitialData();
-  }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    apiService.getDefaultCategories(controller.signal).then(setLoadedCategories).catch(() => {
+      if (!controller.signal.aborted) setCategoriesError('Could not load default categories.');
+    });
+    return () => controller.abort();
+  }, [loadAttempt]);
+
+  const retryLoad = () => {
+    setSitesError(null);
+    setCategoriesError(null);
+    setLoadAttempt((attempt) => attempt + 1);
+  };
 
   // Merged view: defaults + custom additions
-  const mergedCategories = (() => {
+  const mergedCategories = useMemo(() => {
     const merged = {};
     // Start with default categories
     for (const [cat, kws] of Object.entries(defaultCategories)) {
@@ -107,15 +103,25 @@ export const useJobScraper = () => {
       }
     }
     return merged;
-  })();
+  }, [defaultCategories, customCategories]);
 
-  // All category names in display order (defaults first, then custom-only)
-  const allCategoryNames = Object.keys(mergedCategories);
+  const allCategoryNames = useMemo(() => Object.keys(mergedCategories), [mergedCategories]);
+  const activeCategories = useMemo(
+    () => allCategoryNames.filter((name) => savedActiveCategories?.includes(name) ?? true),
+    [allCategoryNames, savedActiveCategories]
+  );
+  const activeKeywords = useMemo(
+    () => [...new Set(activeCategories.flatMap((name) => mergedCategories[name]))],
+    [activeCategories, mergedCategories]
+  );
+  const searchTerm = keyword.trim();
+  const showingAllJobs = !categoriesLoading && !searchTerm && activeKeywords.length === 0;
+  const canSearch = !isLoading && (!categoriesLoading || Boolean(searchTerm));
 
   // Toggle a category on/off
-  const toggleCategory = useCallback((catName) => {
+  const toggleCategory = (catName) => {
     setActiveCategories((prev) => {
-      const set = new Set(prev);
+      const set = new Set(prev ?? allCategoryNames);
       if (set.has(catName)) {
         set.delete(catName);
       } else {
@@ -123,101 +129,68 @@ export const useJobScraper = () => {
       }
       return [...set];
     });
-  }, []);
+  };
 
   // Add a keyword to a specific category
-  const addKeywordToCategory = useCallback(
-    (catName, kw) => {
-      const trimmed = kw.trim().toLowerCase();
-      if (!trimmed) return;
-      // Check if it already exists in merged
-      const existing = mergedCategories[catName] || [];
-      if (existing.includes(trimmed)) return;
+  const addKeywordToCategory = (catName, kw) => {
+    const trimmed = kw.trim().toLowerCase();
+    if (!trimmed || mergedCategories[catName]?.includes(trimmed)) return;
 
-      setCustomCategories((prev) => {
-        const catList = prev[catName] ? [...prev[catName]] : [];
-        if (!catList.includes(trimmed)) catList.push(trimmed);
-        return { ...prev, [catName]: catList };
-      });
-      setNewKeywordInput('');
-    },
-    [mergedCategories]
-  );
+    setCustomCategories((prev) => ({
+      ...prev,
+      [catName]: [...new Set([...(prev[catName] ?? []), trimmed])],
+    }));
+    setNewKeywordInput('');
+  };
 
   // Remove a keyword from a category
-  const removeKeywordFromCategory = useCallback(
-    (catName, kw) => {
-      const isDefault =
-        defaultCategories[catName] && defaultCategories[catName].includes(kw);
-      if (isDefault) return; // Can't remove defaults (only custom additions)
+  const removeKeywordFromCategory = (catName, kw) => {
+    if (defaultCategories[catName]?.includes(kw)) return;
 
+    const remaining = (customCategories[catName] || []).filter((keyword) => keyword !== kw);
+    if (remaining.length === 0 && !defaultCategories[catName]) {
       setCustomCategories((prev) => {
-        const catList = (prev[catName] || []).filter((k) => k !== kw);
         const updated = { ...prev };
-        if (catList.length === 0 && !defaultCategories[catName]) {
-          // Remove entirely if it's a user-created category with no keywords left
-          delete updated[catName];
-          // Also remove from active
-          setActiveCategories((a) => a.filter((c) => c !== catName));
-        } else {
-          updated[catName] = catList;
-        }
+        delete updated[catName];
         return updated;
       });
-    },
-    [defaultCategories]
-  );
+      setActiveCategories((prev) => prev?.filter((name) => name !== catName) ?? null);
+      setExpandedCategory(null);
+    } else {
+      setCustomCategories((prev) => ({ ...prev, [catName]: remaining }));
+    }
+  };
 
   // Create a new category
-  const createCategory = useCallback(
-    (name) => {
-      const trimmed = name.trim().toUpperCase();
-      if (!trimmed || mergedCategories[trimmed]) return;
+  const createCategory = (name) => {
+    const trimmed = name.trim().toUpperCase();
+    if (!trimmed || mergedCategories[trimmed]) return;
 
-      setCustomCategories((prev) => ({ ...prev, [trimmed]: [] }));
-      setActiveCategories((prev) => [...prev, trimmed]);
-      setExpandedCategory(trimmed);
-      setNewCategoryInput('');
-    },
-    [mergedCategories]
-  );
+    setCustomCategories((prev) => ({ ...prev, [trimmed]: [] }));
+    setActiveCategories((prev) => prev === null ? null : [...prev, trimmed]);
+    setExpandedCategory(trimmed);
+    setNewCategoryInput('');
+  };
 
   // Reset to defaults (clear all custom)
-  const resetToDefaults = useCallback(() => {
+  const resetToDefaults = () => {
     setCustomCategories({});
     setActiveCategories(Object.keys(defaultCategories));
     localStorage.removeItem(STORAGE_KEY_CUSTOM_CATS);
-  }, [defaultCategories]);
-
-  // Flatten active categories into a keyword array for the API
-  const flattenActiveKeywords = useCallback(() => {
-    if (!activeCategories || activeCategories.length === 0) return null;
-    const keywords = [];
-    for (const cat of activeCategories) {
-      const kws = mergedCategories[cat];
-      if (kws) {
-        for (const kw of kws) {
-          if (!keywords.includes(kw)) keywords.push(kw);
-        }
-      }
-    }
-    return keywords.length > 0 ? keywords : null;
-  }, [activeCategories, mergedCategories]);
+  };
 
   const handleSearch = async () => {
-    if (!selectedSite) {
-      setError('Please select a website to scrape.');
-      return;
-    }
+    if (!canSearch) return;
 
     setIsLoading(true);
     setJobData(null);
     setError(null);
 
     try {
-      const keywordsToSend = flattenActiveKeywords();
-      const data = await apiService.scrapeJobs(selectedSite, keyword, keywordsToSend);
-      setJobData(data);
+      const data = await apiService.scrapeJobs(
+        selectedSite, showingAllJobs ? 'all' : searchTerm, activeKeywords
+      );
+      setJobData({ ...data, showSources: selectedSite === 'all' });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -227,19 +200,25 @@ export const useJobScraper = () => {
 
   return {
     sites,
+    sitesError,
+    retryLoad,
     selectedSite,
     setSelectedSite,
     keyword,
     setKeyword,
     jobData,
     isLoading,
+    canSearch,
     error,
     handleSearch,
     // Category management
     mergedCategories,
     allCategoryNames,
-    activeCategories: activeCategories || [],
+    activeCategories,
     defaultCategories,
+    categoriesLoading,
+    categoriesError,
+    showingAllJobs,
     toggleCategory,
     addKeywordToCategory,
     removeKeywordFromCategory,

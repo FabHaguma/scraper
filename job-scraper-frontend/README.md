@@ -6,12 +6,14 @@ This project was refactored to use a modern, component-based architecture with c
 
 ## Features
 
--   **Dynamic Site Loading:** Automatically fetches the list of supported job sites from the backend API.
+-   **Site selection.** Search all enabled sites together or select one from the backend's site list.
 -   **Keyword Filtering:** Allows users to filter job results with a custom keyword.
--   **Rich Data Display:** Shows key statistics (total jobs, unique companies, relevant jobs) and a detailed list of job postings.
+-   **Job results.** Shows job counts, flags newly found jobs, and indicates when a site is showing its last saved results after a failed refresh.
 -   **User-Friendly Interface:** Includes clear loading and error states to keep the user informed.
 -   **Responsive Design:** The UI is designed to work well on various screen sizes.
 -   **Clean Architecture:** Follows best practices with a clear separation of concerns (UI, state management, API calls).
+
+UN Jobs (`unjobs`) and OppHub Africa (`opphubafrica`) are disabled.
 
 ## Tech Stack
 
@@ -23,9 +25,9 @@ This project was refactored to use a modern, component-based architecture with c
 
 ## Prerequisites
 
--   Node.js (v18.x or higher is recommended)
+-   Node.js 22.13 or later for local development with the backend
 -   `npm` or `yarn`
--   The **Job Scraper Backend** must be running. This frontend is designed to communicate with it on `http://127.0.0.1:5000`.
+-   The **Job Scraper Backend** must be running. Vite proxies `/api` to `http://127.0.0.1:5000`.
 
 ## Setup and Installation
 
@@ -39,7 +41,7 @@ This project was refactored to use a modern, component-based architecture with c
 3.  **Install the dependencies:**
     ```bash
     # Using npm
-    npm install
+    npm ci
 
     # Or using yarn
     yarn install
@@ -76,8 +78,6 @@ src/
 │   ├── JobStats.jsx      # Displays statistics about the scraped jobs.
 │   ├── JobList.jsx       # Renders the list of job cards.
 │   └── JobCard.jsx       # Displays a single job posting.
-├── assets/
-│   └── react.svg         # Example asset.
 ├── App.jsx               # The main application component that assembles all other components.
 ├── App.css               # Global styles for the application.
 ├── main.jsx              # The entry point of the React application.

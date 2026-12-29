@@ -1,99 +1,68 @@
 # Job Scraper
 
-A full-stack web application that scrapes job listings from multiple websites across Rwanda and Africa, filters them by tech-related keywords, and presents the results through a clean React UI.
+Search job listings from Job In Rwanda (`jobinrwanda`), Great Rwanda Jobs
+(`greatrwandajobs`), and Opportunity (`opportunity`) together or by site.
+UN Jobs (`unjobs`) and OppHub Africa (`opphubafrica`) are disabled.
 
-## Supported Job Sites
+## Run locally
 
-| Site | Description |
-|------|-------------|
-| **jobinrwanda** | Job In Rwanda |
-| **greatrwandajobs** | Great Rwanda Jobs |
-| **opportunity** | Opportunity listings |
-
-UN Jobs (`unjobs`) and OppHub Africa (`opphubafrica`) are disabled. OppHub Africa's domain returned NXDOMAIN on 2026-12-29.
-
-## Tech Stack
-
-**Backend** — Node.js, Express 5, Cheerio, Axios  
-**Frontend** — React 19, Vite 7  
-**Deployment** — Docker, Docker Compose, Nginx, Caddy
-
-## Features
-
-- Scrapes job listings from one selected site at a time
-- Keyword filtering with built-in categories (SWE, Data, IT, Cyber)
-- Custom keyword categories — add, remove, and toggle keywords
-- In-memory cache with a 3-hour TTL to avoid redundant requests
-- Responsive UI with loading skeletons and job statistics
-
-## Project Structure
-
-```
-├── docker-compose.yml          # Orchestrates backend + frontend services
-├── job-scraper-backend/        # Express API & scrapers
-│   └── src/
-│       ├── server.js           # API endpoints
-│       ├── cache.js            # In-memory scrape cache
-│       └── scrapers/           # Per-site scraper implementations
-└── job-scraper-frontend/       # React SPA
-    └── src/
-        ├── components/         # UI components
-        ├── hooks/              # useJobScraper hook
-        └── services/           # API client
-```
-
-## Getting Started
-
-### Prerequisites
-
-- [Docker](https://docs.docker.com/get-docker/) and Docker Compose
-
-### Run with Docker Compose
-
-```bash
-# Create the external network (first time only)
-docker network create caddy_network
-
-# Build and start both services
-docker compose up --build -d
-```
-
-The frontend container serves the React app via Nginx and proxies `/api` requests to the backend on port 5000.
-
-### Local Development (without Docker)
-
-**Backend**
+Use Node.js 22.13 or later and npm. From the repository root, run each block in a separate terminal.
 
 ```bash
 cd job-scraper-backend
-npm install
-npm run dev          # starts on http://localhost:5000
+npm ci
+npm run dev
 ```
-
-**Frontend**
 
 ```bash
 cd job-scraper-frontend
-npm install
-npm run dev          # starts Vite dev server
+npm ci
+npm run dev
 ```
 
-## API Endpoints
+Open [the Vite app](http://localhost:5173). It proxies API requests to port 5000.
+Run `npm test` in `job-scraper-backend` to run the backend tests.
 
-| Method | Path | Description |
-|--------|------|-------------|
-| `GET` | `/api/sites` | List supported site names |
-| `GET` | `/api/keywords` | Get default keyword categories |
-| `GET` | `/api/cache` | Current cache status for all sites |
-| `GET` | `/api/scrape?site=<name>` | Scrape a site and return filtered jobs |
+## Features
 
-**`/api/scrape` query parameters:**
+- The backend checks for due scrapes at startup and about every 10 minutes. Each site is refreshed every three hours by default.
+- SQLite stores listings and when they were first seen. If a site fails, its last good results stay available and are marked stale.
+- Search all sites or a single site using built-in or custom keywords. Jobs first seen in the last 24 hours after a site's first complete scrape are flagged as new.
 
-| Param | Description |
-|-------|-------------|
-| `site` | **(required)** Site name from `/api/sites` |
-| `keyword` | Single keyword override |
-| `keywords` | Comma-separated list replacing the default filter keywords |
+## Project structure
+
+| Path | Contents |
+| --- | --- |
+| `job-scraper-backend/src/` | Express API, SQLite storage, and refresh scheduling |
+| `job-scraper-backend/src/scrapers/` | Site adapters and keyword filtering |
+| `job-scraper-backend/test/` | Node test suite and fixtures |
+| `job-scraper-frontend/src/` | React UI, hooks, and API client |
+| `docker-compose.yml` | Backend and Nginx frontend services |
+
+## Configuration and storage
+
+| Variable | Default |
+| --- | --- |
+| `PORT` | `5000`. The Vite and Nginx proxies use this port. |
+| `DB_PATH` | `job-scraper-backend/data/jobs.db` locally and `/data/jobs.db` in the backend container. |
+| `SCRAPE_INTERVAL_HOURS` | `3`. Set a positive number to change the interval. |
+
+On the server, run `docker compose up -d --build` from the deployment folder.
+The services use the existing external `caddy_network`. The named volume
+`jobscraper_data` persists `/data` across container rebuilds. Run one backend
+container per database. See [backup, restore, and rollback](job-scraper-backend/README.md#backup-restore-and-rollback).
+
+## API
+
+| Endpoint | Returns |
+| --- | --- |
+| `GET /api/sites` | Enabled site IDs |
+| `GET /api/keywords` | Default keyword categories |
+| `GET /api/cache` | Saved job counts and refresh timing by site |
+| `GET /api/scrape?site=<name\|all>` | Saved jobs, counts, new-job flags, and per-site freshness |
+
+Pass `keyword` for one search term or `keywords` for a comma-separated list.
+See the [backend API reference](job-scraper-backend/README.md#api) for the response format and cold-start behavior.
 
 ## License
 

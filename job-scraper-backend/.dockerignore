@@ -1,5 +1,18 @@
-// .dockerignore
+# Local dependencies and runtime data
 node_modules
-npm-debug.log
+data
+**/*-wal
+**/*-shm
+**/logs
+**/*.log
+**/npm-debug.log*
+**/.env
+**/.env.*
+**/.envrc
+
+# Tests, documentation, and Git metadata
+test
+docs
+**/*.md
 .git
 .gitignore

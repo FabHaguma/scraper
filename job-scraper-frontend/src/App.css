@@ -72,6 +72,7 @@
 }
 
 .search-panel-label {
+  display: block;
   font-size: 0.7rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -86,6 +87,12 @@
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-bottom: 1.25rem;
+}
+
+.source-status {
+  align-self: center;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
 }
 
 .site-chip {
@@ -149,7 +156,6 @@
   font-size: 0.95rem;
   font-family: 'Inter', sans-serif;
   transition: all var(--transition-base);
-  outline: none;
 }
 
 .search-field input::placeholder {
@@ -216,6 +222,21 @@
 .results-container {
   width: 100%;
   animation: fadeIn 0.4s ease both;
+}
+
+.results-updated {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  margin-bottom: 0.75rem;
+}
+
+.site-notices {
+  list-style: none;
+  color: var(--text-secondary);
+}
+
+.site-notices li + li {
+  margin-top: 0.35rem;
 }
 
 /* Error state */
@@ -350,6 +371,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
   margin-bottom: 1rem;
   padding-bottom: 0.75rem;
   border-bottom: 1px solid var(--glass-border);
@@ -367,6 +390,13 @@
   font-size: 0.8rem;
   font-family: 'JetBrains Mono', monospace;
   color: var(--accent-light);
+}
+
+.job-list-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
 }
 
 .job-list {
@@ -419,21 +449,18 @@
   background: var(--glass);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-md);
-  transition: all var(--transition-base);
-  animation: fadeInUp 0.5s var(--transition-slow) both;
+  transition: background-color var(--transition-base), border-color var(--transition-base),
+    transform var(--transition-base);
 }
 
 /* Staggered entry */
+.job-card:nth-child(-n+6) { animation: fadeInUp 0.5s var(--transition-slow) both; }
 .job-card:nth-child(1) { animation-delay: 0.05s; }
 .job-card:nth-child(2) { animation-delay: 0.1s; }
 .job-card:nth-child(3) { animation-delay: 0.15s; }
 .job-card:nth-child(4) { animation-delay: 0.2s; }
 .job-card:nth-child(5) { animation-delay: 0.25s; }
 .job-card:nth-child(6) { animation-delay: 0.3s; }
-.job-card:nth-child(7) { animation-delay: 0.35s; }
-.job-card:nth-child(8) { animation-delay: 0.4s; }
-.job-card:nth-child(9) { animation-delay: 0.45s; }
-.job-card:nth-child(10) { animation-delay: 0.5s; }
 
 /* Timeline dot */
 .job-card::before {
@@ -475,6 +502,8 @@
   font-weight: 600;
   line-height: 1.4;
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .job-title a {
@@ -509,14 +538,27 @@
   font-size: 0.78rem;
   font-weight: 500;
   color: var(--accent-light);
-  white-space: nowrap;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .job-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem;
+  align-items: center;
+  gap: 0.4rem 1rem;
   margin-top: 0.6rem;
+  overflow-wrap: anywhere;
+}
+
+.job-new {
+  padding: 0.1rem 0.5rem;
+  border-radius: var(--radius-pill);
+  background: rgba(22, 163, 74, 0.1);
+  color: #166534;
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .job-meta-item {
@@ -524,7 +566,8 @@
   align-items: center;
   gap: 0.3rem;
   font-size: 0.78rem;
-  color: var(--text-muted);
+  color: var(--text-secondary);
+  min-width: 0;
   font-family: 'JetBrains Mono', monospace;
 }
 
@@ -618,6 +661,7 @@
 
 .keywords-section {
   margin-top: 0.5rem;
+  margin-bottom: 1.25rem;
   background: rgba(255, 255, 255, 0.65);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -628,6 +672,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 0.5rem;
   width: 100%;
   padding: 0.7rem 1.1rem;
   background: none;
@@ -668,6 +713,12 @@
   padding: 0.15rem 0.5rem;
   background: var(--bg-secondary);
   border-radius: 10px;
+}
+
+.keywords-collapse-toggle:focus-visible,
+.category-toggle-btn:focus-visible,
+.category-label-btn:focus-visible {
+  outline-offset: -2px;
 }
 
 .keywords-body {
@@ -789,6 +840,9 @@
   display: flex;
   align-items: center;
   gap: 0.4rem;
+  flex-wrap: wrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .cat-badge {
@@ -849,6 +903,8 @@
   color: #fff;
   border: none;
   transition: opacity 0.2s ease;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .keyword-chip.default {
@@ -881,6 +937,7 @@
 
 .keyword-input {
   flex: 1;
+  min-width: 0;
   padding: 0.38rem 0.7rem;
   font-size: 0.82rem;
   font-family: inherit;
@@ -888,7 +945,6 @@
   border-radius: 7px;
   background: var(--glass-bg);
   color: var(--text-primary);
-  outline: none;
   transition: border-color 0.2s ease;
 }
 

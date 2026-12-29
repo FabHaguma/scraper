@@ -3,8 +3,8 @@
 const API_BASE_URL = ''; // Use relative URL - nginx proxies /api to backend
 
 export const apiService = {
-  async getSites() {
-    const response = await fetch(`${API_BASE_URL}/api/sites`);
+  async getSites(signal) {
+    const response = await fetch(`${API_BASE_URL}/api/sites`, { signal });
     if (!response.ok) {
       throw new Error('Could not connect to the backend API.');
     }
@@ -15,8 +15,8 @@ export const apiService = {
    * Returns the default keyword categories object.
    * Shape: { SWE: [...], DATA: [...], IT: [...], CYBER: [...] }
    */
-  async getDefaultCategories() {
-    const response = await fetch(`${API_BASE_URL}/api/keywords`);
+  async getDefaultCategories(signal) {
+    const response = await fetch(`${API_BASE_URL}/api/keywords`, { signal });
     if (!response.ok) {
       throw new Error('Could not fetch default keyword categories.');
     }

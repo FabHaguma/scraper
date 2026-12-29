@@ -1,0 +1,93 @@
+[
+  {
+    "slug": "database-administrator-im-bank-rwanda-99ea497c",
+    "title_en": "Database Administrator",
+    "title_rw": "Database Administrator",
+    "created_at": "2026-09-30T18:49:29.163901687Z",
+    "closing_date": "2026-10-05T00:00:00Z",
+    "location_en": "Kigali, Rwanda",
+    "location_rw": "Kigali, Rwanda",
+    "company_name": "I&M Bank Rwanda",
+    "company": {
+      "name": "I&M Bank Rwanda"
+    }
+  },
+  {
+    "slug": "kitchen-and-laundry-technician-kigali-marriott-hotel-a732aeed",
+    "title_en": "Kitchen and Laundry Technician",
+    "title_rw": "Kitchen and Laundry Technician",
+    "created_at": "2026-09-30T18:41:08.270893085Z",
+    "closing_date": "2026-10-05T00:00:00Z",
+    "location_en": "Kigali, Rwanda",
+    "location_rw": "Kigali, Rwanda",
+    "company_name": "Kigali Marriott Hotel",
+    "company": {
+      "name": "Kigali Marriott Hotel"
+    }
+  },
+  {
+    "slug": "electrician-kigali-marriott-hotel-414c0cd4",
+    "title_en": "Electrician",
+    "title_rw": "Electrician",
+    "created_at": "2026-09-30T18:39:51.885608945Z",
+    "closing_date": "2026-10-05T00:00:00Z",
+    "location_en": "Kigali, Rwanda",
+    "location_rw": "Kigali, Rwanda",
+    "company_name": "Kigali Marriott Hotel",
+    "company": {
+      "name": "Kigali Marriott Hotel"
+    }
+  },
+  {
+    "slug": "legal-and-company-secretary-world-vision-rwanda-32c2ffea",
+    "title_en": "Legal and Company Secretary",
+    "title_rw": "Legal and Company Secretary",
+    "created_at": "2026-09-29T19:42:44.281162838Z",
+    "closing_date": "2026-10-10T00:00:00Z",
+    "location_en": "Kigali, Rwanda",
+    "location_rw": "Kigali, Rwanda",
+    "company_name": "World Vision Rwanda",
+    "company": {
+      "name": "World Vision Rwanda"
+    }
+  },
+  {
+    "slug": "operations-officer-mott-macdonald-d0dd2eeb",
+    "title_en": "Operations Officer",
+    "title_rw": "Operations Officer",
+    "created_at": "2026-09-28T18:11:05.929309793Z",
+    "closing_date": "2026-10-07T00:00:00Z",
+    "location_en": "Kigali, Rwanda",
+    "location_rw": "Kigali, Rwanda",
+    "company_name": "MOTT MACDONALD",
+    "company": {
+      "name": "MOTT MACDONALD"
+    }
+  },
+  {
+    "slug": "sous-chef-oneonly-gorillas-nest-ef84a64e",
+    "title_en": "Sous Chef",
+    "title_rw": "Sous Chef",
+    "created_at": "2026-09-28T06:10:44.093741875Z",
+    "closing_date": "2026-10-07T00:00:00Z",
+    "location_en": "Musanze, Rwanda",
+    "location_rw": "Musanze, Rwanda",
+    "company_name": "One&Only Gorilla’s Nest",
+    "company": {
+      "name": "One&Only Gorilla’s Nest"
+    }
+  },
+  {
+    "slug": "senior-program-manager-african-management-institute-172ba649",
+    "title_en": "Senior Program Manager",
+    "title_rw": "Senior Program Manager",
+    "created_at": "2026-09-27T19:41:29.332335231Z",
+    "closing_date": "2026-10-05T00:00:00Z",
+    "location_en": "Kigali, Rwanda",
+    "location_rw": "Kigali, Rwanda",
+    "company_name": "African Management Institute",
+    "company": {
+      "name": "African Management Institute"
+    }
+  }
+]

@@ -2,65 +2,12 @@
 
 import axios from 'axios';
 import { BaseScraper } from './baseScraper.js';
+import { isDeadlineValid, toIsoDate } from './dateUtils.js';
 
 export class OpportunityScraper extends BaseScraper {
   /**
    * Scraper for 'opportunity.ini.rw' using their internal API.
    */
-
-  _isDeadlineValid(deadlineDateStr) {
-    if (deadlineDateStr === 'N/A' || !deadlineDateStr || !deadlineDateStr.trim()) {
-      return true; // Include jobs without deadline information
-    }
-
-    try {
-      let deadlineDate = null;
-      const str = deadlineDateStr.trim();
-
-      // Try Date.parse (handles ISO, standard formats)
-      const parsed = Date.parse(str);
-      if (!isNaN(parsed)) {
-        deadlineDate = new Date(parsed);
-      }
-
-      if (!deadlineDate) {
-        // Try dd-mm-yyyy
-        const ddmmyyyy = str.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
-        if (ddmmyyyy) {
-          deadlineDate = new Date(
-            parseInt(ddmmyyyy[3]),
-            parseInt(ddmmyyyy[2]) - 1,
-            parseInt(ddmmyyyy[1])
-          );
-        }
-      }
-
-      if (!deadlineDate) {
-        // Try dd/mm/yyyy
-        const ddmmyyyySlash = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-        if (ddmmyyyySlash) {
-          deadlineDate = new Date(
-            parseInt(ddmmyyyySlash[3]),
-            parseInt(ddmmyyyySlash[2]) - 1,
-            parseInt(ddmmyyyySlash[1])
-          );
-        }
-      }
-
-      if (!deadlineDate || isNaN(deadlineDate.getTime())) {
-        console.log(`Warning: Could not parse date format: ${deadlineDateStr}`);
-        return true; // Include jobs with unparseable dates
-      }
-
-      const today = new Date();
-      const twoWeeksAgo = new Date(today.getTime() - 14 * 24 * 60 * 60 * 1000);
-
-      return deadlineDate >= twoWeeksAgo;
-    } catch (err) {
-      console.error(`Error parsing deadline date '${deadlineDateStr}':`, err);
-      return true;
-    }
-  }
 
   async fetchAll() {
     const baseUrl = 'https://opportunityapi.ini.rw/api/opportunities';
@@ -112,21 +59,26 @@ export class OpportunityScraper extends BaseScraper {
 
     const allJobs = [];
     const companyNames = new Set();
+    const links = new Set();
 
     if (!Array.isArray(rawJobs)) {
       throw new Error('Opportunity API returned an invalid job list');
     }
 
     for (const job of rawJobs) {
-      const slug = job?.slug;
+      const slug = job?.slug?.trim();
       if (!slug) continue;
 
       const fullLink = `https://opportunity.ini.rw/en/opportunities/${slug}`;
+      if (links.has(fullLink)) continue;
+      links.add(fullLink);
+
       const title = job.title_en || job.title_rw || 'No Title';
 
-      const publishedDate = job.created_at || 'N/A';
-      const deadlineDate = job.closing_date || 'N/A';
-      const location = job.location_en || 'Rwanda';
+      const publishedDate = job.created_at?.trim() || 'N/A';
+      const deadlineDate = job.closing_date?.trim() || 'N/A';
+      const locationText = job.location_en?.trim() || job.location_rw?.trim();
+      const location = locationText && locationText !== 'N/A' ? locationText : null;
 
       let companyName = 'Unknown';
       if (job.company_name) {
@@ -141,8 +93,8 @@ export class OpportunityScraper extends BaseScraper {
         title,
         company: companyName,
         link: fullLink,
-        published_date: publishedDate,
-        deadline_date: deadlineDate,
+        published_date: toIsoDate(publishedDate) ?? publishedDate,
+        deadline_date: toIsoDate(deadlineDate) ?? deadlineDate,
         location,
       });
 
@@ -155,7 +107,7 @@ export class OpportunityScraper extends BaseScraper {
       throw new Error('Opportunity API returned no job listings');
     }
 
-    return { allJobs, companyNames: [...companyNames] };
+    return { allJobs, companyNames: [...companyNames], complete: true };
   }
 
   /**
@@ -163,7 +115,7 @@ export class OpportunityScraper extends BaseScraper {
    */
   filterJobs(allJobs, keyword = null, customKeywords = null) {
     return super.filterJobs(allJobs, keyword, customKeywords).filter(
-      (job) => this._isDeadlineValid(job.deadline_date)
+      (job) => isDeadlineValid(job.deadline_date)
     );
   }
 }
