@@ -1,7 +1,8 @@
 // src/components/SearchForm.jsx
 
 import { useState } from 'react';
-import { formatSiteName } from '../siteNames';
+import { formatCategoryName, formatSiteName } from '../labels';
+import Icon from './Icon';
 
 const SearchForm = ({
   sites,
@@ -80,7 +81,7 @@ const SearchForm = ({
           onClick={() => setIsCategoriesOpen((v) => !v)}
         >
           <span className="collapse-label">
-            <span className={`collapse-chevron${isCategoriesOpen ? ' open' : ''}`} aria-hidden="true">›</span>
+            <Icon name="chevron" className={isCategoriesOpen ? 'open' : ''} />
             Keyword categories
           </span>
           <span className="collapse-summary">
@@ -107,15 +108,15 @@ const SearchForm = ({
                 const isCustomOnly = !defaultCategories[catName];
                 const kwCount = (mergedCategories[catName] || []).length;
                 return (
-                  <div key={catName} className="category-tab-wrapper">
+                  <div key={catName} className={`category-tab-wrapper${isExpanded ? ' expanded' : ''}`}>
                     <div className={`category-tab${isActive ? ' active' : ''}${isExpanded ? ' expanded' : ''}`}>
                       <button
                         className="category-toggle-btn"
                         onClick={() => toggleCategory(catName)}
-                        aria-label={`Use ${catName} category`}
+                        aria-label={`Use ${formatCategoryName(catName)} category`}
                         aria-pressed={isActive}
                       >
-                        <span className={`cat-checkbox${isActive ? ' checked' : ''}`} />
+                        <span className={`cat-checkbox${isActive ? ' checked' : ''}`}><Icon name="check" /></span>
                       </button>
                       <button
                         className="category-label-btn"
@@ -123,11 +124,11 @@ const SearchForm = ({
                         onClick={() => setExpandedCategory(isExpanded ? null : catName)}
                       >
                         <span className="cat-name">
-                          {catName}
+                          {formatCategoryName(catName)}
                           {isCustomOnly && <span className="cat-badge">custom</span>}
                         </span>
-                        <span className="cat-count">{kwCount}</span>
-                        <span className={`cat-chevron${isExpanded ? ' open' : ''}`} aria-hidden="true">›</span>
+                        <span className="cat-count">{kwCount}<span> keyword{kwCount !== 1 && 's'}</span></span>
+                        <Icon name="chevron" className={isExpanded ? 'open' : ''} />
                       </button>
                     </div>
 
@@ -161,11 +162,11 @@ const SearchForm = ({
                           e.preventDefault();
                           addKeywordToCategory(catName, newKeywordInput);
                         }}>
-                          <label className="sr-only" htmlFor="category-keyword">Add a keyword to {catName}</label>
+                          <label className="sr-only" htmlFor="category-keyword">Add a keyword to {formatCategoryName(catName)}</label>
                           <input
                             id="category-keyword"
                             type="text"
-                            placeholder={`Add to ${catName}…`}
+                            placeholder={`Add to ${formatCategoryName(catName)}…`}
                             value={newKeywordInput}
                             onChange={(e) => setNewKeywordInput(e.target.value)}
                             className="keyword-input"
@@ -219,14 +220,16 @@ const SearchForm = ({
         </p>
       )}
 
-      <label className="search-panel-label" htmlFor="search-keyword">Search</label>
+      <label className="search-panel-label" htmlFor="search-keyword">
+        Keyword <span>(optional, replaces categories)</span>
+      </label>
       <form className="search-input-row" onSubmit={handleSubmit}>
         <div className="search-field">
-          <span className="search-icon" aria-hidden="true">⌕</span>
+          <Icon name="search" />
           <input
             id="search-keyword"
             type="text"
-            placeholder="Optional single keyword (overrides categories above)…"
+            placeholder="e.g. accountant"
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
           />

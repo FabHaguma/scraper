@@ -3,8 +3,14 @@
 const Header = () => {
   return (
     <header className="header">
-      <h1>Job Scraper</h1>
-      <p>Scan multiple job boards in seconds. Find your next opportunity.</p>
+      <h1>
+        <img src="/logo.svg" alt="" width="52" height="52" />
+        Job Scraper
+      </h1>
+      <p>
+        <span>Scan multiple job boards in seconds.</span>{' '}
+        <span>Find your next opportunity.</span>
+      </p>
     </header>
   );
 };

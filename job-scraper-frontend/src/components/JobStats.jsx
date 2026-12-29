@@ -1,20 +1,25 @@
 // src/components/JobStats.jsx
 
+import Icon from './Icon';
+
 const JobStats = ({ jobData }) => {
+  const stats = [
+    { icon: 'briefcase', label: 'Scanned', value: jobData.total_jobs },
+    { icon: 'company', label: 'Companies', value: jobData.unique_companies },
+    { icon: 'matches', label: 'Matches', value: jobData.jobs.length },
+  ];
+
   return (
     <div className="stats-grid">
-      <div className="stat-card">
-        <div className="stat-number">{jobData.total_jobs}</div>
-        <div className="stat-label">Total Scanned</div>
-      </div>
-      <div className="stat-card">
-        <div className="stat-number">{jobData.unique_companies}</div>
-        <div className="stat-label">Companies</div>
-      </div>
-      <div className="stat-card">
-        <div className="stat-number">{jobData.jobs.length}</div>
-        <div className="stat-label">Relevant Matches</div>
-      </div>
+      {stats.map(({ icon, label, value }) => (
+        <div key={label} className={`stat-card ${icon}`}>
+          <span className="stat-icon"><Icon name={icon} /></span>
+          <div>
+            <div className="stat-number">{value.toLocaleString()}</div>
+            <div className="stat-label">{label}</div>
+          </div>
+        </div>
+      ))}
     </div>
   );
 };

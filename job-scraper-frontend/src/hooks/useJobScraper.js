@@ -1,6 +1,6 @@
 // src/hooks/useJobScraper.js
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { apiService } from '../services/api';
 
 const STORAGE_KEY_CUSTOM_CATS = 'jobScraper_customCategories';
@@ -13,6 +13,14 @@ const loadFromStorage = (key, fallback) => {
     return stored !== null ? JSON.parse(stored) : fallback;
   } catch {
     return fallback;
+  }
+};
+
+const saveToStorage = (key, value) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Storage can be blocked or full. The page still works without it.
   }
 };
 
@@ -53,12 +61,12 @@ export const useJobScraper = () => {
 
   // Persist to localStorage
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY_CUSTOM_CATS, JSON.stringify(customCategories));
+    saveToStorage(STORAGE_KEY_CUSTOM_CATS, customCategories);
   }, [customCategories]);
 
   useEffect(() => {
     if (savedActiveCategories !== null) {
-      localStorage.setItem(STORAGE_KEY_ACTIVE_CATS, JSON.stringify(savedActiveCategories));
+      saveToStorage(STORAGE_KEY_ACTIVE_CATS, savedActiveCategories);
     }
   }, [savedActiveCategories]);
 
@@ -176,27 +184,39 @@ export const useJobScraper = () => {
   const resetToDefaults = () => {
     setCustomCategories({});
     setActiveCategories(Object.keys(defaultCategories));
-    localStorage.removeItem(STORAGE_KEY_CUSTOM_CATS);
   };
 
-  const handleSearch = async () => {
-    if (!canSearch) return;
-
+  // Earlier results stay on screen, dimmed, until the new ones arrive
+  const hasSearched = useRef(false);
+  const runSearch = useCallback(async (site, term, keywords) => {
+    hasSearched.current = true;
     setIsLoading(true);
-    setJobData(null);
     setError(null);
 
     try {
-      const data = await apiService.scrapeJobs(
-        selectedSite, showingAllJobs ? 'all' : searchTerm, activeKeywords
-      );
-      setJobData({ ...data, showSources: selectedSite === 'all' });
+      const data = await apiService.scrapeJobs(site, term, keywords);
+      setJobData((prev) => ({
+        ...data,
+        showSources: site === 'all',
+        searchId: (prev?.searchId ?? 0) + 1,
+      }));
     } catch (err) {
+      setJobData(null);
       setError(err.message);
     } finally {
       setIsLoading(false);
     }
+  }, []);
+
+  const apiTerm = showingAllJobs ? 'all' : searchTerm;
+  const handleSearch = () => {
+    if (canSearch) runSearch(selectedSite, apiTerm, activeKeywords);
   };
+
+  // Open the page with results instead of an empty screen
+  useEffect(() => {
+    if (loadedCategories && !hasSearched.current) runSearch(selectedSite, apiTerm, activeKeywords);
+  }, [loadedCategories, runSearch, selectedSite, apiTerm, activeKeywords]);
 
   return {
     sites,

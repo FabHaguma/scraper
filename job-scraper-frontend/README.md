@@ -77,7 +77,11 @@ src/
 │   ├── JobResults.jsx    # Container for displaying results, loading, or errors.
 │   ├── JobStats.jsx      # Displays statistics about the scraped jobs.
 │   ├── JobList.jsx       # Renders the list of job cards.
-│   └── JobCard.jsx       # Displays a single job posting.
+│   ├── JobCard.jsx       # Displays a single job posting.
+│   ├── SkeletonLoader.jsx # Placeholder shown during the first search.
+│   └── Icon.jsx          # The small line icons used across the page.
+├── labels.js             # Friendly names for sources and categories.
+├── jobDisplay.js         # Tidies titles, locations and dates for display.
 ├── App.jsx               # The main application component that assembles all other components.
 ├── App.css               # Global styles for the application.
 ├── main.jsx              # The entry point of the React application.

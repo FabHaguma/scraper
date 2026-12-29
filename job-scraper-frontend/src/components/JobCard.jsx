@@ -1,55 +1,40 @@
 // src/components/JobCard.jsx
 
-import { formatSiteName } from '../siteNames';
-
-const displayValue = (value) => {
-  const text = value?.trim();
-  return text && text.toUpperCase() !== 'N/A' ? text : null;
-};
+import { describeDeadline, describePublished, displayValue, formatLocation, splitTitle } from '../jobDisplay';
+import { formatSiteName } from '../labels';
+import Icon from './Icon';
 
 const JobCard = ({ job, showSources }) => {
   const company = displayValue(job.company);
-  const location = displayValue(job.location);
-  const published = displayValue(job.published_date);
-  const deadline = displayValue(job.deadline_date);
-  const source = showSources && job.site && formatSiteName(job.site);
+  const { title, isTender } = splitTitle(job.title, company);
+  const location = formatLocation(job.location);
+  const published = describePublished(job.published_date);
+  const deadline = describeDeadline(job.deadline_date);
 
   return (
-    <div className="job-card">
+    <article className="job-card">
       <div className="job-card-header">
-        <h3 className="job-title">
-          <a href={job.link} target="_blank" rel="noopener noreferrer">
-            {job.title}
-          </a>
-        </h3>
-        {company && <span className="job-company"><span aria-hidden="true">🏢</span>{company}</span>}
+        <h4 className="job-title">
+          <a href={job.link} target="_blank" rel="noopener noreferrer">{title}</a>
+        </h4>
+        {isTender && <span className="job-tag">Tender</span>}
+        {job.is_new && <span className="job-tag new">New</span>}
+        <Icon name="open" className="job-open" />
       </div>
 
-      {(job.is_new || source || location || published || deadline) && (
-        <div className="job-meta">
-          {job.is_new && <span className="job-new">New</span>}
-          {source && <span className="job-meta-item">{source}</span>}
-          {location && (
-            <span className="job-meta-item">
-              <span className="meta-icon" aria-hidden="true">📍</span>
-              <span>{location}</span>
-            </span>
-          )}
-          {published && (
-            <span className="job-meta-item">
-              <span className="meta-icon" aria-hidden="true">📅</span>
-              <span><span className="sr-only">Published </span>{published}</span>
-            </span>
-          )}
-          {deadline && (
-            <span className="job-meta-item deadline">
-              <span className="meta-icon" aria-hidden="true">⏰</span>
-              <span><span className="sr-only">Deadline </span>{deadline}</span>
-            </span>
-          )}
-        </div>
-      )}
-    </div>
+      {company && <p className="job-company">{company}</p>}
+
+      <ul className="job-meta">
+        {location && <li><Icon name="location" />{location}</li>}
+        {published && <li><Icon name="calendar" />{published}</li>}
+        {deadline && (
+          <li className={`deadline ${deadline.status}`}><Icon name="clock" />{deadline.text}</li>
+        )}
+        {showSources && job.site && (
+          <li className="job-source"><Icon name="source" />{formatSiteName(job.site)}</li>
+        )}
+      </ul>
+    </article>
   );
 };
 
